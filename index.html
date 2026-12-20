@@ -691,7 +691,7 @@ const HIGH=(()=>{try{return localStorage.getItem('swinglab:q')==='high'}catch(e)
 async function initPark(){
   const T=THREE,cv=$('parkCv');
   const img=src=>new Promise(res=>{const i=new Image();i.onload=()=>res(i);i.onerror=()=>res(null);i.src=src});
-  const [gI,cI,lI]=await Promise.all([img('grass.jpg'),img('clay.jpg'),img('logo.png')]);
+  const [gI,cI,lI]=await Promise.all([img('grass-wp.jpg'),img('clay-wp.jpg'),img('logo.png')]);
   let r;try{r=new T.WebGLRenderer({canvas:cv,antialias:true})}catch(e){P.failed=true;parkMsg('This device could not start 3D graphics.');return}
   r.setPixelRatio(Math.min(devicePixelRatio||1,HIGH?3:2));r.outputEncoding=T.sRGBEncoding;r.toneMapping=T.ACESFilmicToneMapping;r.toneMappingExposure=0.82;r.shadowMap.enabled=true;r.shadowMap.type=T.PCFSoftShadowMap;
   const ANI=r.capabilities.getMaxAnisotropy();
@@ -723,7 +723,7 @@ async function initPark(){
     const half=PH_HALF*(W/w)*Math.PI/180,H=SKY_R*(PH_HALF*2*Math.PI/180)*h/w;
     const m=new T.Mesh(new T.CylinderGeometry(SKY_R,SKY_R,H,96,1,true,Math.PI-half,half*2),new T.MeshBasicMaterial({map:Object.assign(new T.CanvasTexture(c),{encoding:T.sRGBEncoding,anisotropy:ANI}),side:T.BackSide,transparent:true,fog:false,depthWrite:false,toneMapped:false}));
     /* the bottom 48 px pad below the photo's base line, which sits 8 ft up (just under the wall top), so no gap shows from high cameras */m.position.y=H/2+8-H*48/h;m.renderOrder=-1;sc.add(m);kick()};
-  skyImg.src='skyline.jpg';
+  skyImg.src='skyline-wp.jpg';
   // ground beyond the park
   flat(new T.CircleGeometry(3000,64),0x3b4437,-0.5);
   // foul territory turf
@@ -933,7 +933,7 @@ function parkView(){
   if(!P.sid||!ss.some(s=>s.id===P.sid))P.sid=ss[0]?.id||null;
   const sess=ss.find(s=>s.id===P.sid),hits=sess?sess.swings.filter(w=>num(w.ev)):[];
   ctl.innerHTML=`<div class="card"><div class="row sp"><div class="row"><label for="parkSess" style="color:var(--ink)">Session</label><select id="parkSess" style="width:auto">${ss.map(s=>`<option value="${esc(s.id)}" ${s.id===P.sid?'selected':''}>${esc(fmtD(s.start))} · ${esc(s.kind)} · ${s.swings.length} swings</option>`).join('')||'<option>No hits yet</option>'}</select></div>
-    <div class="row"><button data-demo="line">Preview TV: down the LF line</button><button data-demo="gap">Preview TV: double to left-center</button><button data-demo="fly">Preview TV: 60 mph fly ball to right-center</button><button data-demo="grounder">Preview TV: 71 mph grounder up the middle</button><button data-demo="hr">Preview TV: home run to right-center</button><button id="tvOn">TV mode</button><button class="pri" id="parkAll" ${hits.length?'':'disabled'}>Replay all hits</button></div></div>
+    <div class="row"><button id="tvOn">TV mode</button><button class="pri" id="parkAll" ${hits.length?'':'disabled'}>Replay all hits</button></div></div>
     <div class="row" style="margin-top:12px"><span class="small mut">Graphics</span><div class="seg"><button data-q="std" aria-pressed="${!HIGH}">Standard</button><button data-q="high" aria-pressed="${HIGH}">High</button></div><span class="small mut">High is sharper but needs a newer iPad or iPhone. Changing it reloads the field.</span></div>
     <div class="seg" style="margin-top:12px">${hits.map((w,i)=>`<button data-flyi="${i}">#${i+1} · ${esc(fmtV('ev',w.ev))} mph</button>`).join('')||'<span class="mut">Log a swing with exit velo in Hitting to see it fly here.</span>'}</div>
     <p class="note" style="margin:12px 0 0">Ball flight is an estimate: it uses exit velo, launch angle and direction with typical air drag and backspin. When a swing has a distance from Drop N Launch, the landing spot uses that. Park: 80 ft bases, 300 ft fence all the way around. Drag to look around, pinch to zoom.</p></div>`;
