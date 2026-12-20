@@ -1,0 +1,934 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Whatcom Prep Swing Lab</title>
+<meta name="claude:search" content="A youth baseball hitting tracker for iPad and iPhone. Players log each swing by hand: exit velocity, launch angle, direction and distance from a launch monitor, plus bat speed and swing metrics from a bat sensor, each tagged with the device it came from. It shows personal bests, a spray chart, a 3D ballpark (with a full-screen TV mode for big displays) with realistic turf and clay, sun shadows, a navy outfield wall and a mountain, city and bay skyline that animates each hit's estimated flight, session history, comparisons and trends, like a simple batting-cage simulator stats app.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0a1226);--ink:light-dark(#0f1d39,#e8edf7);--mut:light-dark(#5a6478,#a3aec4);
+--card:light-dark(#f2f5f9,#131d35);--line:light-dark(#d9dfea,#25314d);
+--navy:#0f1d39;--navy2:#1c2c52;--teal:#168a7c;--teal-t:light-dark(#127a6d,#4ccab8);--tealsoft:light-dark(#dff3f0,#14332f);
+--grass:#14492f;--grass2:#1d5e3d;--clay:var(--teal);--clay2:var(--tealsoft);--chalk:#ffffff;
+--r10:light-dark(#0b5cad,#7fb6f0);--blast:light-dark(#b3261e,#f2948d);--pr:light-dark(#6b4fbb,#b9a6f2);--calc:light-dark(#5b6b63,#a9bcb2)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+h1,h2,h3{font-family:"Barlow Condensed",system-ui,sans-serif;line-height:1.05;margin:0;font-weight:700}
+h2{font-size:28px}h3{font-size:21px}
+button,input,select{font:inherit;font-size:16px;color:inherit}
+button{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);padding:0 16px;cursor:pointer;font-weight:600}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--clay);outline-offset:2px}
+button.pri{background:var(--clay);border-color:var(--clay);color:#fff}
+button.ghost{background:none}
+button.danger{color:var(--blast)}
+input,select{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);padding:0 12px;width:100%}
+label{display:block;font-size:14px;color:var(--mut);font-weight:500}
+label>input,label>select{margin-top:4px;color:var(--ink)}
+header{background:var(--navy);border-bottom:4px solid #23a796;color:var(--chalk);padding:14px max(4vw,16px,env(safe-area-inset-left)) 0 max(4vw,16px,env(safe-area-inset-right));padding-top:max(14px,env(safe-area-inset-top))}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header h1{font-size:34px;display:flex;align-items:center;gap:10px}
+header h1 img{width:52px;height:52px;border-radius:50%;background:#fff;flex:none}
+header h1 .bt{display:flex;flex-direction:column}
+header h1 .sub{font-size:14px;letter-spacing:.14em;color:#5fd3c3;font-weight:600}
+.who{display:flex;gap:8px;align-items:center}
+.who select{background:var(--navy2);border-color:#3a4c78;color:#fff;width:auto;min-width:160px}
+nav{display:flex;gap:4px;overflow-x:auto;margin-top:12px;scrollbar-width:none}
+nav button{flex:none;background:none;border:0;border-radius:10px 10px 0 0;color:#c9d3e8;padding:0 16px}
+nav button[aria-current=page]{background:var(--bg);color:var(--ink)}
+main{padding:20px max(4vw,16px) 48px;max-width:1240px;margin:0 auto}
+.grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}
+.card{background:var(--card);border-radius:14px;padding:16px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.sp{justify-content:space-between}
+.mut{color:var(--mut)}.small{font-size:14px}
+.tag{display:inline-block;font-size:13px;font-weight:600;padding:1px 7px;border-radius:6px;border:1px solid currentColor;line-height:1.4;white-space:nowrap}
+.t-r10{color:var(--r10)}.t-blast{color:var(--blast)}.t-pr{color:var(--pr)}.t-calc{color:var(--calc);border-style:dashed}
+.big{font-family:"Barlow Condensed",sans-serif;font-size:44px;font-weight:700;line-height:1}
+.big small{font-size:18px;color:var(--mut);margin-left:4px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.stat{background:var(--bg);border-radius:12px;padding:12px}
+.stat .l{font-size:14px;color:var(--mut);display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.hero{display:grid;gap:16px;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);align-items:start}
+@media(max-width:760px){.hero{grid-template-columns:minmax(0,1fr)}}
+.field{background:var(--grass);border-radius:14px;padding:10px;color:#fff}
+.field svg{width:100%;height:auto;display:block}
+.entry{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
+.inp{background:var(--bg);border-radius:12px;padding:10px;border:2px solid transparent}
+.inp:focus-within{border-color:var(--clay)}
+.inp .l{display:flex;justify-content:space-between;align-items:center;font-size:14px;color:var(--mut);gap:6px}
+.inp .w{display:flex;gap:6px;margin-top:6px}
+.inp input{font-family:"Barlow Condensed",sans-serif;font-size:30px;font-weight:700;min-height:56px;text-align:center;padding:0 6px}
+.inp .sg{min-width:52px;padding:0;font-size:20px}
+.log{min-height:64px;font-size:20px;width:100%}
+.list{display:grid;gap:8px}
+.sw{display:flex;gap:10px;align-items:center;justify-content:space-between;background:var(--bg);border-radius:10px;padding:8px 12px;flex-wrap:wrap}
+.sw .n{font-weight:700;color:var(--mut);width:2.2em}
+.sw .v{display:flex;gap:14px;flex-wrap:wrap;flex:1}
+.sw .v span b{font-size:18px}
+.bars{display:grid;gap:6px}
+.bar{display:grid;grid-template-columns:7.5em minmax(0,1fr) 4em;gap:8px;align-items:center;font-size:14px}
+.bar .tr{background:var(--bg);border-radius:6px;height:22px;position:relative;overflow:hidden}
+.bar .f{position:absolute;inset:0 auto 0 0;background:var(--clay);border-radius:6px}
+.bar .f.b{background:var(--blast)}.bar .f.g{background:var(--navy2)}
+.bar .f.a{background:var(--r10);opacity:.45}
+.bar .num{text-align:right;font-weight:600}
+.empty{text-align:center;padding:40px 16px}
+.empty h2{margin-bottom:8px}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line)}
+th{color:var(--mut);font-weight:500;font-size:14px}
+td.r,th.r{text-align:right}
+tr.sel td{background:var(--clay2)}
+.scroll{overflow-x:auto}
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+.seg button[aria-pressed=true]{background:var(--navy);border-color:var(--navy);color:#fff}
+.note{font-size:14px;color:var(--mut)}
+.banner{background:var(--clay2);border-radius:10px;padding:10px 14px;margin-bottom:16px;font-size:15px}
+.hide{display:none!important}
+.dev{display:grid;gap:8px}
+.dev .st{font-weight:600}
+dl{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:4px 14px;margin:0;font-size:15px}
+dt{color:var(--mut)}dd{margin:0}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}.bar{grid-template-columns:5.5em minmax(0,1fr) 3.5em}}
+#parkStage{position:relative;border-radius:14px;overflow:hidden;background:#7fb3dd;height:min(62vh,560px);min-height:320px;touch-action:none}
+#parkCv{width:100%;height:100%;display:block;cursor:grab}
+#parkHud{position:absolute;left:12px;top:12px;background:rgba(10,20,42,.78);color:#fff;border-radius:12px;padding:10px 14px;pointer-events:none;max-width:calc(100% - 24px)}
+#parkHud .big{color:#fff}#parkHud .big small{color:#c9d3e8}
+#parkHud .hs{display:flex;gap:18px;flex-wrap:wrap}
+#parkHud .lb{font-size:13px;color:#c9d3e8}
+#parkMsg{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:20px;background:rgba(10,20,42,.72);color:#fff;font-size:17px}
+.cams{position:absolute;right:10px;bottom:10px}
+.cams button{background:rgba(10,20,42,.75);border-color:transparent;color:#fff;min-height:40px;font-size:15px}
+.cams button[aria-pressed=true]{background:var(--clay);border-color:var(--clay)}
+#parkCtl{margin-top:16px}
+#tvExit{display:none}
+#tvLogo{display:none}
+body.tv #tvLogo{display:block;position:fixed;top:max(2vh,env(safe-area-inset-top));left:max(2vw,env(safe-area-inset-left));z-index:6;width:max(64px,11vh);height:auto;border-radius:50%;background:#fff;box-shadow:0 2px 12px rgba(0,0,0,.35)}
+body.tv{overflow:hidden;background:#000}
+body.tv header,body.tv #status,body.tv #parkCtl,body.tv .cams{display:none!important}
+body.tv main{padding:0;max-width:none}
+body.tv #parkStage{position:fixed;inset:0;height:100vh;height:100dvh;min-height:0;border-radius:0;z-index:5}
+body.tv #parkHud{left:0;right:0;top:auto;bottom:0;max-width:none;border-radius:0;padding:1.6vh 4vw max(1.6vh,env(safe-area-inset-bottom));background:linear-gradient(transparent,rgba(8,16,36,.88) 22%)}
+body.tv #parkHud .hs{gap:5vw;justify-content:center}
+body.tv #parkHud .lb{font-size:max(14px,2.4vh)}
+body.tv #parkHud .big{font-size:max(40px,10vh)}
+body.tv #parkHud .big small{font-size:max(16px,3.2vh)}
+body.tv #parkHud .what{display:block;text-align:center;font-family:"Barlow Condensed",sans-serif;font-weight:600;font-size:max(18px,4.4vh);color:#7fe3d5;margin:.2vh 0 .6vh}
+#parkHud .res{color:#fff}#parkHud .res-OUT{color:#ffb4a8}#parkHud .res-HR{color:#ffd400}
+body.tv #parkHud .what .res{font-size:1.25em;letter-spacing:.02em}
+body.tv #parkHud .who{font-family:"Barlow Condensed",sans-serif;font-weight:700;font-size:max(18px,3.6vh);color:#fff;text-align:center;display:block}
+/* landscape: one slim strip along the bottom so the ball stays visible above it */
+@media (orientation:landscape){
+body.tv #parkHud{padding:.6vh 3vw max(.8vh,env(safe-area-inset-bottom));text-align:center;background:linear-gradient(transparent,rgba(8,16,36,.85) 40%)}
+body.tv #parkHud .who,body.tv #parkHud .what{display:inline;font-size:max(15px,3.2vh);margin:0}
+body.tv #parkHud .who::after{content:" · ";color:#c9d3e8}
+body.tv #parkHud .hs{gap:4vw;margin-top:.2vh}
+body.tv #parkHud .lb{font-size:max(12px,2vh)}
+body.tv #parkHud .big{font-size:max(30px,7.5vh)}
+body.tv #parkHud .big small{font-size:max(13px,2.6vh)}}
+body.tv #tvExit{display:block;position:fixed;top:max(10px,env(safe-area-inset-top));right:max(10px,env(safe-area-inset-right));z-index:6;opacity:.45;background:rgba(8,16,36,.7);color:#fff;border-color:transparent}
+body.tv #tvExit:hover,body.tv #tvExit:focus-visible{opacity:1}
+@media(prefers-reduced-motion:no-preference){.bar .f{transition:width .3s}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header>
+  <div class="top">
+    <h1><img src="logo.png" alt="Whatcom Prep Baseball logo"><span class="bt"><span class="sub">WHATCOM PREP BASEBALL</span>Swing Lab</span></h1>
+    <div class="who"><label for="pSel" class="hide">Player</label><select id="pSel" aria-label="Player"></select></div>
+  </div>
+  <nav id="nav" aria-label="Sections">
+    <button data-t="dash">Dashboard</button>
+    <button data-t="hit">Hitting</button>
+    <button data-t="park">3D field</button>
+    <button data-t="swing">Swing mechanics</button>
+    <button data-t="hist">History</button>
+    <button data-t="players">Players</button>
+    <button data-t="devices">Devices</button>
+  </nav>
+</header>
+<main>
+  <div id="status" class="banner hide" role="status"></div>
+  <section id="v-dash"></section>
+  <section id="v-hit" class="hide"></section>
+  <section id="v-park" class="hide">
+    <div id="parkStage"><canvas id="parkCv" aria-label="3D ballpark showing estimated ball flights"></canvas>
+      <div id="parkHud"></div>
+      <div id="parkMsg" class="hide"></div>
+      <img id="tvLogo" src="logo.png" alt="Whatcom Prep Baseball"><button id="tvExit">Exit TV mode</button>
+      <div class="cams seg"><button data-cam="plate" aria-pressed="true">Home plate</button><button data-cam="stands" aria-pressed="false">Stands</button><button data-cam="high" aria-pressed="false">High view</button><button data-cam="follow" aria-pressed="false">Follow ball</button></div>
+    </div>
+    <div id="parkCtl"></div>
+  </section>
+  <section id="v-swing" class="hide"></section>
+  <section id="v-hist" class="hide"></section>
+  <section id="v-players" class="hide"></section>
+  <section id="v-devices" class="hide"></section>
+</main>
+<script>
+{
+// ---------- definitions ----------
+const DEV={
+  r10:{n:'Garmin Approach R10',s:'R10',c:'t-r10'},
+  blast:{n:'Blast Motion',s:'Blast',c:'t-blast'},
+  pr:{n:'Pocket Radar Smart Coach',s:'Radar',c:'t-pr'}
+};
+// each metric belongs to exactly one device; values are never merged across devices
+const M=[
+  {k:'ev',l:'Exit velo',u:'mph',d:'r10'},
+  {k:'la',l:'Launch angle',u:'°',d:'r10',sg:1},
+  {k:'dir',l:'Direction',u:'°',d:'r10',sg:1,lr:1},
+  {k:'dist',l:'Distance',u:'ft',d:'r10',est:1},
+  {k:'bs',l:'Bat speed',u:'mph',d:'blast'},
+  {k:'aa',l:'Attack angle',u:'°',d:'blast',sg:1},
+  {k:'ra',l:'Rotational accel',u:'g',d:'blast'},
+  {k:'ope',l:'On-plane eff.',u:'%',d:'blast'},
+  {k:'pr',l:'Exit velo',u:'mph',d:'pr'}
+];
+const MK=Object.fromEntries(M.map(m=>[m.k,m]));
+const KINDS=['Tee','Front toss','Machine','Live'];
+const POS=['P','C','1B','2B','3B','SS','LF','CF','RF','UT'];
+
+// ---------- helpers ----------
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const num=v=>typeof v==='number'&&isFinite(v);
+const r1=v=>Math.round(v*10)/10;
+const avg=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:null;
+const max=a=>a.length?Math.max(...a):null;
+const fmtD=ms=>new Date(ms).toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'});
+const fmtT=ms=>new Date(ms).toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'});
+const tag=d=>`<span class="tag ${DEV[d].c}">${DEV[d].s}</span>`;
+const calcTag='<span class="tag t-calc">calc</span>';
+const estTag='<span class="tag t-calc">app est.</span>';
+const fmtV=(k,v)=>{if(!num(v))return '–';const m=MK[k];if(m&&m.lr)return v===0?'C 0°':(v<0?'L ':'R ')+Math.abs(r1(v))+'°';return r1(v)+(m&&m.u==='°'?'°':'')};
+const vals=(sw,k)=>sw.map(s=>s[k]).filter(num);
+const smash=s=>num(s.ev)&&num(s.bs)&&s.bs>0?s.ev/s.bs:null;
+const sweet=sw=>{const a=vals(sw,'la');return a.length?a.filter(x=>x>=8&&x<=32).length/a.length:null};
+
+// ---------- state ----------
+const S={players:[],sessions:[],pid:null,tab:'dash',act:null,draft:{},editP:null,arm:null,cmp:[],open:null,newS:{kind:'Tee',dev:{r10:true,blast:true,pr:false}},loaded:false};
+let db=null;const queue={};
+
+function setStatus(t){const b=$('status');b.textContent=t||'';b.classList.toggle('hide',!t)}
+async function save(path,data){
+  if(!db){setStatus('Saving is not available in this view, so changes will be lost when you close the page.');return}
+  const prev=queue[path]||Promise.resolve();
+  const p=prev.then(()=>data===null?db.doc(path).delete():db.doc(path).set(data)).catch(e=>{
+    setStatus(e&&e.code==='quota_exceeded'?'Storage is full. Delete old sessions to save more.':'Could not save just now. Check your connection and try again.');
+  });
+  queue[path]=p;return p;
+}
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+
+// ---------- derived ----------
+const player=()=>S.players.find(p=>p.id===S.pid)||null;
+const pSessions=()=>S.sessions.filter(s=>s.playerId===S.pid).sort((a,b)=>b.start-a.start);
+const allSwings=()=>pSessions().flatMap(s=>s.swings||[]);
+const activeSession=()=>S.sessions.find(s=>s.id===S.act&&!s.end)||S.sessions.find(s=>s.playerId===S.pid&&!s.end)||null;
+
+// ---------- spray chart ----------
+function spray(sw,w){
+  w=w||520;const h=w*0.78,cx=w/2,cy=h-14,R=h-30,maxFt=320;
+  const pt=(deg,ft)=>{const a=(deg-90)*Math.PI/180,r=Math.min(ft,maxFt)/maxFt*R;return[cx+r*Math.cos(a),cy+r*Math.sin(a)]};
+  const arc=ft=>{const[x1,y1]=pt(-45,ft),[x2,y2]=pt(45,ft),r=ft/maxFt*R;return`M${x1} ${y1}A${r} ${r} 0 0 1 ${x2} ${y2}`};
+  const [lx,ly]=pt(-45,maxFt),[rx,ry]=pt(45,maxFt),[ix,iy]=pt(-45,90),[jx,jy]=pt(45,90),[tx,ty]=pt(0,127);
+  const pts=sw.filter(s=>num(s.dir)&&(num(s.dist)||num(s.ev))).map(s=>num(s.dist)?s:{...s,dist:traj(s)?.dist??0});
+  const evs=pts.map(s=>s.ev).filter(num),lo=Math.min(...evs,40),hi=Math.max(...evs,80);
+  const col=v=>{if(!num(v))return'#ffffff';const t=(v-lo)/((hi-lo)||1);return t>.66?'#ff7a45':t>.33?'#ffd166':'#bfe3ff'};
+  let s=`<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="Spray chart of ${pts.length} batted balls">`;
+  s+=`<path d="M${cx} ${cy}L${lx} ${ly}${arc(maxFt).replace('M'+lx+' '+ly,'')}Z" fill="#1d5e3d"/>`;
+  s+=`<path d="M${cx} ${cy}L${ix} ${iy}A${90/maxFt*R*1.0} ${90/maxFt*R} 0 0 1 ${jx} ${jy}Z" fill="#b8693b" opacity=".85"/>`;
+  s+=`<path d="M${cx} ${cy}L${lx} ${ly}M${cx} ${cy}L${rx} ${ry}" stroke="#fff" stroke-width="2"/>`;
+  [100,200,300].forEach(ft=>{const[x,y]=pt(0,ft);s+=`<path d="${arc(ft)}" fill="none" stroke="#ffffff" stroke-opacity=".25" stroke-dasharray="4 5"/><text x="${x+4}" y="${y-4}" fill="#fff" fill-opacity=".7" font-size="12">${ft} ft</text>`});
+  s+=`<circle cx="${tx}" cy="${ty}" r="5" fill="#e9d6c4"/>`;
+  pts.forEach(p=>{const[x,y]=pt(Math.max(-50,Math.min(50,p.dir)),p.dist);s+=`<circle cx="${r1(x)}" cy="${r1(y)}" r="7" fill="${col(p.ev)}" stroke="#0b1712" stroke-width="1.5"><title>${esc(fmtV('ev',p.ev))} mph, ${esc(fmtV('dir',p.dir))}, ${esc(r1(p.dist))} ft</title></circle>`});
+  s+=`</svg>`;
+  return s+`<div class="row small" style="justify-content:center;gap:16px;margin-top:4px"><span>Dot colour = exit velo:</span><span style="color:#bfe3ff">● lower</span><span style="color:#ffd166">● middle</span><span style="color:#ff7a45">● hardest</span></div>`+(pts.length?'':'<p class="small" style="text-align:center;margin:4px 0 0">Log a swing with exit velo and direction to see it here.</p>');
+}
+
+function bars(rows,cls,unit){
+  const mx=Math.max(...rows.map(r=>r.v).filter(num),1);
+  return `<div class="bars">${rows.map(r=>`<div class="bar"><span>${esc(r.l)}</span><span class="tr">${num(r.a)?`<span class="f a" style="width:${r.a/mx*100}%"></span>`:''}<span class="f ${cls||''}" style="width:${num(r.v)?r.v/mx*100:0}%"></span></span><span class="num">${num(r.v)?r1(r.v):'–'}${unit||''}</span></div>`).join('')}</div>`;
+}
+
+// ---------- views ----------
+function noPlayer(){return `<div class="card empty"><h2>Add your first player</h2><p class="mut">Every session and swing belongs to a player.</p><button class="pri" data-go="players">Add a player</button></div>`}
+
+function vDash(){
+  const p=player();if(!p)return noPlayer();
+  const ss=pSessions(),sw=allSwings(),last=ss[0];
+  const lsw=last?last.swings||[]:[];
+  const best=(k)=>max(vals(sw,k));
+  const sm=sw.map(smash).filter(num);
+  const stat=(l,v,u,t)=>`<div class="stat"><div class="l">${l} ${t}</div><div class="big">${num(v)?r1(v):'–'}<small>${u}</small></div></div>`;
+  const act=activeSession();
+  return `<div class="hero">
+   <div class="field"><div class="row sp" style="padding:4px 6px 8px"><h3>${last?'Last session · '+esc(fmtD(last.start)):'Spray chart'}</h3><button class="small" data-go="park" style="background:var(--navy);border-color:var(--navy);color:#fff">View in 3D</button></div>${spray(lsw)}</div>
+   <div class="list">
+    <div class="card"><div class="row sp"><div><h2>${esc(p.name)}</h2><p class="mut small" style="margin:4px 0 0">${[p.age&&('Age '+p.age),p.team,p.pos,p.bats&&('Bats '+p.bats)].filter(Boolean).map(esc).join(' · ')||'Add details in Players'}</p></div>
+      <button class="pri" data-go="hit">${act?'Resume session':'Start hitting'}</button></div></div>
+    <div class="card"><h3 style="margin-bottom:10px">Personal bests</h3><div class="stats">
+      ${stat('Exit velo',best('ev'),'mph',tag('r10'))}
+      ${stat('Bat speed',best('bs'),'mph',tag('blast'))}
+      ${stat('Distance',best('dist'),'ft',tag('r10')+estTag)}
+      ${stat('Smash factor',max(sm),'',calcTag)}
+    </div></div>
+    <div class="card"><h3 style="margin-bottom:10px">Last session</h3><div class="stats">
+      ${stat('Avg exit velo',avg(vals(lsw,'ev')),'mph',tag('r10'))}
+      ${stat('Avg bat speed',avg(vals(lsw,'bs')),'mph',tag('blast'))}
+      ${stat('Sweet spot',num(sweet(lsw))?sweet(lsw)*100:null,'%',calcTag)}
+      ${(st=>`<div class="stat"><div class="l">Batting avg ${calcTag}</div><div class="big">${st.ab?esc(st.avg):'–'}<small>${st.ab?st.h+'-for-'+st.ab:''}</small></div></div>`)(sessStats(lsw))}
+    </div><p class="note" style="margin:8px 0 0">Sweet spot = launch angle between 8° and 32°. Batting average is simulated from each ball's flight, not real game results.</p></div>
+    <div class="card"><h3 style="margin-bottom:8px">Devices</h3>${Object.keys(DEV).map(d=>`<div class="row sp small" style="padding:4px 0"><span>${tag(d)} ${esc(DEV[d].n)}</span><span class="mut">Entered by hand</span></div>`).join('')}</div>
+   </div></div>`;
+}
+
+function vHit(){
+  const p=player();if(!p)return noPlayer();
+  const a=activeSession();
+  if(!a){
+    const n=S.newS;
+    return `<div class="card" style="max-width:640px"><h2 style="margin-bottom:6px">New session for ${esc(p.name)}</h2><p class="mut" style="margin-top:0">Pick what you're hitting and which devices you're using today.</p>
+     <p class="small" style="margin-bottom:6px">Type</p><div class="seg" id="kindSeg">${KINDS.map(k=>`<button data-kind="${k}" aria-pressed="${n.kind===k}">${k}</button>`).join('')}</div>
+     <p class="small" style="margin-bottom:6px">Devices</p><div class="seg" id="devSeg">${Object.keys(DEV).map(d=>`<button data-dev="${d}" aria-pressed="${!!n.dev[d]}">${esc(DEV[d].n)}</button>`).join('')}</div>
+     <div style="margin-top:20px"><button class="pri log" id="startS">Start session</button></div></div>`;
+  }
+  const on=M.filter(m=>a.dev[m.d]);
+  const sw=a.swings||[];
+  const groups=Object.keys(DEV).filter(d=>a.dev[d]);
+  return `<div class="row sp" style="margin-bottom:14px"><div><h2>${esc(a.kind)} · swing ${sw.length+1}</h2><p class="mut small" style="margin:2px 0 0">${esc(p.name)} · started ${esc(fmtT(a.start))}</p></div>
+     <div class="row"><button id="undo" ${sw.length?'':'disabled'}>Undo last</button><button class="ghost" id="endS">End session</button></div></div>
+   <div class="hero"><div class="list">
+     ${groups.map(d=>`<div class="card"><div class="row sp" style="margin-bottom:10px"><h3>${esc(DEV[d].n)}</h3>${tag(d)}</div><div class="entry">${on.filter(m=>m.d===d).map(m=>`<div class="inp"><div class="l"><label for="in-${m.k}">${esc(m.l)}${m.est?' (app est.)':''}</label><span>${esc(m.u)}</span></div><div class="w">${m.sg?`<button class="sg" data-sg="${m.k}" aria-label="Flip sign of ${esc(m.l)}">${m.lr?'L/R':'±'}</button>`:''}<input id="in-${m.k}" inputmode="decimal" enterkeyhint="done" autocomplete="off" value="${esc(S.draft[m.k]??'')}" placeholder="–"></div></div>`).join('')}</div></div>`).join('')}
+     <button class="pri log" id="logS">Log swing</button>
+     <p class="note" style="margin:0">Leave a box empty if the device missed that swing. ${a.dev.r10?'Direction: L/R flips to left field (L) or right field (R). ':''}Readings stay tied to the device they came from.</p>
+   </div>
+   <div class="list">
+     <div class="field">${spray(sw,440)}<div style="text-align:center;margin-top:8px"><button class="pri" data-go="park" data-fly="last">Watch last hit in 3D</button></div></div>
+     <div class="card"><h3 style="margin-bottom:4px">This session</h3><p class="small" style="margin:0 0 8px"><span class="tag t-calc">sim</span> ${esc(statsLine(sessStats(sw)))}</p><div class="list" id="swList">${sw.length?sw.slice().reverse().map((s,i)=>swRow(s,sw.length-i,a)).join(''):'<p class="mut" style="margin:0">No swings yet.</p>'}</div></div>
+   </div></div>`;
+}
+
+function swRow(s,n,sess){
+  const parts=M.filter(m=>num(s[m.k])).map(m=>`<span><span class="small mut">${esc(m.d==='pr'?'Radar EV':m.l)}</span> <b>${esc(fmtV(m.k,s[m.k]))}</b></span>`);
+  const sm=smash(s);if(num(sm))parts.push(`<span><span class="small mut">Smash</span> <b>${r1(sm*100)/100}</b></span>`);
+  const oc=num(s.ev)?outcome(s):null;if(oc)parts.push(`<span><span class="tag t-calc">sim</span> <b>${esc(RES[oc.res])}</b> <span class="small mut">${esc(oc.text)}</span></span>`);
+  return `<div class="sw"><span class="n">#${n}</span><span class="v">${parts.join('')||'<span class="mut">empty</span>'}</span>${sess?`<button class="ghost danger small" data-delsw="${esc(s.id)}">${S.arm==='sw'+s.id?'Tap to delete':'Delete'}</button>`:''}</div>`;
+}
+
+function vSwing(){
+  const p=player();if(!p)return noPlayer();
+  const ss=pSessions().filter(s=>vals(s.swings||[],'bs').length).slice(0,12).reverse();
+  const sw=allSwings();
+  if(!vals(sw,'bs').length)return `<div class="card empty"><h2>No Blast swings yet</h2><p class="mut">Turn on Blast Motion when you start a session and enter bat speed for each swing.</p><button class="pri" data-go="hit">Go to hitting</button></div>`;
+  const stat=(l,v,u)=>`<div class="stat"><div class="l">${l} ${tag('blast')}</div><div class="big">${num(v)?r1(v):'–'}<small>${u}</small></div></div>`;
+  const aa=vals(sw,'aa');
+  const bins=[[-99,0,'Below 0°'],[0,5,'0–5°'],[5,10,'5–10°'],[10,15,'10–15°'],[15,20,'15–20°'],[20,99,'Over 20°']];
+  return `<div class="card" style="margin-bottom:16px"><div class="stats">
+     ${stat('Best bat speed',max(vals(sw,'bs')),'mph')}${stat('Avg bat speed',avg(vals(sw,'bs')),'mph')}${stat('Avg attack angle',avg(aa),'°')}${stat('Avg on-plane',avg(vals(sw,'ope')),'%')}${stat('Avg rotational accel',avg(vals(sw,'ra')),'g')}
+   </div></div>
+   <div class="grid">
+    <div class="card"><h3>Bat speed by session</h3><p class="note" style="margin:2px 0 10px">Bar = average, light bar behind = best.</p>${bars(ss.map(s=>({l:fmtD(s.start).replace(/, \d{4}$/,''),v:avg(vals(s.swings,'bs')),a:max(vals(s.swings,'bs'))})),'b',' mph')}</div>
+    <div class="card"><h3>Attack angle spread</h3><p class="note" style="margin:2px 0 10px">Number of swings in each range.</p>${bars(bins.map(b=>({l:b[2],v:aa.filter(x=>x>=b[0]&&x<b[1]).length})),'b','')}</div>
+   </div>`;
+}
+
+function vHist(){
+  const p=player();if(!p)return noPlayer();
+  const ss=pSessions().filter(s=>s.end||(s.swings||[]).length);
+  if(!ss.length)return `<div class="card empty"><h2>No sessions yet</h2><p class="mut">Finished sessions show up here with averages, bests and trends.</p><button class="pri" data-go="hit">Start a session</button></div>`;
+  const tr=ss.slice(0,12).reverse();
+  const sw=allSwings();const la=vals(sw,'la');
+  const lab=[[-99,0,'Ground (<0°)'],[0,8,'Low (0–8°)'],[8,32,'Sweet (8–32°)'],[32,50,'High (32–50°)'],[50,99,'Pop-up (>50°)']];
+  const cmp=S.cmp.map(id=>ss.find(s=>s.id===id)).filter(Boolean);
+  const op=S.open&&ss.find(s=>s.id===S.open);
+  return `<div class="grid" style="margin-bottom:16px">
+    <div class="card"><h3>Exit velo by session ${tag('r10')}</h3><p class="note" style="margin:2px 0 10px">Bar = average, light bar behind = best.</p>${bars(tr.map(s=>({l:fmtD(s.start).replace(/, \d{4}$/,''),v:avg(vals(s.swings,'ev')),a:max(vals(s.swings,'ev'))})),'',' mph')}</div>
+    <div class="card"><h3>Launch angle mix ${tag('r10')}</h3><p class="note" style="margin:2px 0 10px">All sessions, ${la.length} balls.</p>${bars(lab.map(b=>({l:b[2],v:la.filter(x=>x>=b[0]&&x<b[1]).length})),'g','')}</div>
+   </div>
+   ${cmp.length===2?cmpView(cmp):''}
+   <div class="card"><div class="row sp" style="margin-bottom:6px"><h3>Sessions</h3><span class="note">Tick two to compare. Tap a date for swing detail.</span></div>
+   <div class="scroll"><table class="stack"><thead><tr><th>Compare</th><th>Date</th><th>Type</th><th class="r">Swings</th><th class="r">Avg EV</th><th class="r">Max EV</th><th class="r">Avg bat spd</th><th class="r">Sweet spot</th><th class="r">AVG (sim)</th><th></th></tr></thead><tbody>
+   ${ss.map(s=>{const w=s.swings||[],sp=sweet(w);return `<tr class="${S.cmp.includes(s.id)?'sel':''}"><td><input type="checkbox" data-cmp="${esc(s.id)}" aria-label="Compare ${esc(fmtD(s.start))}" ${S.cmp.includes(s.id)?'checked':''} style="width:24px;min-height:24px"></td><td><button class="ghost" style="padding:0 6px" data-open="${esc(s.id)}">${esc(fmtD(s.start))}</button>${s.end?'':' <span class="tag t-calc">open</span>'}</td><td>${esc(s.kind)}</td><td class="r">${w.length}</td><td class="r">${fmtV('ev',avg(vals(w,'ev')))}</td><td class="r">${fmtV('ev',max(vals(w,'ev')))}</td><td class="r">${fmtV('bs',avg(vals(w,'bs')))}</td><td class="r">${num(sp)?Math.round(sp*100)+'%':'–'}</td><td class="r">${(st=>st.ab?esc(st.avg)+' <span class="small mut">('+st.h+'-'+st.ab+')</span>':'–')(sessStats(w))}</td><td><button class="ghost danger small" data-dels="${esc(s.id)}">${S.arm==='s'+s.id?'Tap to delete':'Delete'}</button></td></tr>`}).join('')}
+   </tbody></table></div></div>
+   ${op?`<div class="card" style="margin-top:16px"><div class="row sp" style="margin-bottom:8px"><h3>${esc(fmtD(op.start))} · ${esc(op.kind)}</h3><button class="ghost" data-open="">Close</button></div>
+     <div class="stat" style="margin-bottom:10px"><div class="l">Simulated results ${calcTag}</div><div style="font-weight:600;font-size:18px">${esc(statsLine(sessStats(op.swings||[])))}</div></div>
+     <p class="note" style="margin:0 0 8px">${esc(SIM_NOTE)}</p>
+     <p class="note" style="margin:0 0 8px">Sources: ${Object.keys(DEV).filter(d=>op.dev[d]).map(d=>tag(d)+' '+esc(DEV[d].n)).join(', ')}. Entered by hand.</p>
+     <div class="list">${(op.swings||[]).map((s,i)=>swRow(s,i+1,null)).join('')||'<p class="mut">No swings.</p>'}</div></div>`:''}`;
+}
+
+function cmpView([a,b]){
+  const rows=[['Avg exit velo','ev',avg,'r10'],['Max exit velo','ev',max,'r10'],['Avg launch angle','la',avg,'r10'],['Avg bat speed','bs',avg,'blast'],['Max bat speed','bs',max,'blast'],['Avg attack angle','aa',avg,'blast']];
+  return `<div class="card" style="margin-bottom:16px"><div class="row sp" style="margin-bottom:10px"><h3>Compare</h3><button class="ghost" id="clrCmp">Clear</button></div>
+   <div class="scroll"><table><thead><tr><th>Metric</th><th class="r">${esc(fmtD(a.start))}</th><th class="r">${esc(fmtD(b.start))}</th><th class="r">Change</th></tr></thead><tbody>
+   ${rows.map(([l,k,f,d])=>{const x=f(vals(a.swings||[],k)),y=f(vals(b.swings||[],k));const ch=num(x)&&num(y)?r1(x-y):null;return `<tr><td>${l} ${tag(d)}</td><td class="r">${num(x)?r1(x):'–'}</td><td class="r">${num(y)?r1(y):'–'}</td><td class="r">${num(ch)?(ch>0?'+':'')+ch:'–'}</td></tr>`}).join('')}
+   </tbody></table></div></div>`;
+}
+
+function vPlayers(){
+  const e=S.editP;
+  const f=e?S.players.find(p=>p.id===e)||{}:{};
+  return `<div class="hero"><div class="card"><h2 style="margin-bottom:12px">${e?'Edit player':'Add a player'}</h2>
+    <form id="pForm" class="list">
+     <label>Name<input id="pf-name" required value="${esc(f.name)}" autocomplete="off"></label>
+     <div class="grid" style="grid-template-columns:repeat(2,minmax(0,1fr));gap:12px">
+      <label>Age<input id="pf-age" inputmode="numeric" value="${esc(f.age)}"></label>
+      <label>Team<input id="pf-team" value="${esc(f.team)}" autocomplete="off"></label>
+      <label>Position<select id="pf-pos"><option value=""></option>${POS.map(x=>`<option ${f.pos===x?'selected':''}>${x}</option>`).join('')}</select></label>
+      <label>Bats<select id="pf-bats"><option value=""></option>${['R','L','S'].map(x=>`<option ${f.bats===x?'selected':''}>${x}</option>`).join('')}</select></label>
+      <label>Height (in)<input id="pf-ht" inputmode="decimal" value="${esc(f.ht)}"></label>
+      <label>Weight (lb)<input id="pf-wt" inputmode="decimal" value="${esc(f.wt)}"></label>
+     </div>
+     <label>Bat (length/weight)<input id="pf-bat" value="${esc(f.bat)}" placeholder="e.g. 31 in / 21 oz" autocomplete="off"></label>
+     <div class="row"><button class="pri" type="submit">${e?'Save changes':'Add player'}</button>${e?'<button type="button" class="ghost" id="pCancel">Cancel</button>':''}</div>
+    </form></div>
+   <div class="card"><h2 style="margin-bottom:12px">Players</h2><div class="list">
+    ${S.players.length?S.players.map(p=>{const n=S.sessions.filter(s=>s.playerId===p.id).length;return `<div class="sw"><span class="v"><b>${esc(p.name)}</b><span class="mut small">${[p.age&&('Age '+p.age),p.team,p.pos].filter(Boolean).map(esc).join(' · ')} · ${n} session${n===1?'':'s'}</span></span><span class="row"><button data-pick="${esc(p.id)}">${p.id===S.pid?'Selected':'Select'}</button><button class="ghost" data-editp="${esc(p.id)}">Edit</button><button class="ghost danger" data-delp="${esc(p.id)}">${S.arm==='p'+p.id?'Tap to delete':'Delete'}</button></span></div>`}).join(''):'<p class="mut" style="margin:0">No players yet.</p>'}
+   </div><p class="note">Blast uses bat length and weight for its calculations, so keep the bat here in step with the Blast app.</p></div></div>`;
+}
+
+function vDevices(){
+  const info={
+    r10:['Live Bluetooth (beta) through the Bluefy browser, using a community-decoded protocol (Garmin has no public SDK). Hand entry still works.','Exit velo (ball speed), launch angle, direction. Distance comes from the app, not the R10.','Spin is a golf-model estimate, so it is not tracked here.'],
+    blast:['No public API. CSV export from the Blast app is the planned import route.','Bat speed, attack angle, on-plane efficiency, rotational acceleration and more.','Bat length and weight must be right in the Blast app.'],
+    pr:['No public API. CSV export from the Pocket Radar Sports app.','Independent exit velo check. Kept separate from R10 exit velo.','Optional device.']
+  };
+  return `<div class="grid">${r10Card()}${Object.keys(DEV).map(d=>{const n=S.sessions.filter(s=>s.dev&&s.dev[d]).length;return `<div class="card dev"><div class="row sp"><h3>${esc(DEV[d].n)}</h3>${tag(d)}</div>
+    <dl><dt>Status</dt><dd class="st">${d==='r10'&&R10.dev?'Live Bluetooth connected':'Entered by hand'}</dd><dt>Connection</dt><dd>${info[d][0]}</dd><dt>Metrics</dt><dd>${info[d][1]}</dd><dt>Note</dt><dd>${info[d][2]}</dd><dt>Used in</dt><dd>${n} session${n===1?'':'s'}</dd></dl></div>`}).join('')}</div>
+   <p class="note">Every reading keeps its device tag. Values from different devices are shown side by side, never averaged together. Values marked calc are worked out by this app.</p>`;
+}
+
+// ---------- Garmin Approach R10 live link (Web Bluetooth, beta) ----------
+// Protocol from the community-decoded open-source gsp-r10-adapter (MIT licence). Garmin publishes no SDK, so this may break with firmware updates.
+const R10U={iface:'6a4e2800-667b-11e3-949a-0800200c9a66',notify:'6a4e2812-667b-11e3-949a-0800200c9a66',write:'6a4e2822-667b-11e3-949a-0800200c9a66',
+  meas:'6a4e3400-667b-11e3-949a-0800200c9a66',measC:['6a4e3401-667b-11e3-949a-0800200c9a66','6a4e3402-667b-11e3-949a-0800200c9a66','6a4e3403-667b-11e3-949a-0800200c9a66']};
+const R10={state:'off',msg:'',log:[],dev:null,wr:null,hdr:0,hs:null,buf:[],cnt:0,wait:null,q:Promise.resolve(),shots:new Set(),last:null};
+const hx=a=>Array.from(a,b=>b.toString(16).padStart(2,'0')).join('');
+const unhx=s=>Uint8Array.from(s.match(/../g)||[],h=>parseInt(h,16));
+function r10Log(t){const d=new Date();R10.log.push(d.toTimeString().slice(0,8)+' '+t);if(R10.log.length>400)R10.log.splice(0,R10.log.length-400);const el=$('r10log');if(el){el.textContent=R10.log.join('\n');el.scrollTop=el.scrollHeight}}
+function r10Set(state,msg){R10.state=state;R10.msg=msg||'';const el=$('r10st');if(el)el.innerHTML=r10StatusHtml();const b=$('r10btn');if(b)b.textContent=state==='on'?'Disconnect':state==='busy'?'Cancel':'Connect R10'}
+// CRC-16 (poly 0xA001, start 0), little-endian
+const CRCT=(()=>{const t=new Uint16Array(256);for(let i=0;i<256;i++){let v=0,x=i;for(let j=0;j<8;j++){v=((v^x)&1)?(v>>>1)^0xA001:v>>>1;x>>>=1}t[i]=v}return t})();
+function crc16(b){let c=0;for(const x of b)c=(c>>>8)^CRCT[(c^x)&255];return [c&255,c>>>8]}
+// COBS exactly as the adapter does it
+function cobsEnc(inp){const r=[];let di=0,d=1;for(const b of inp){if(b!==0&&d<255){r.push(b);d++}else{r.splice(di,0,d);di=r.length;d=1}}if(r.length!==255&&r.length>0)r.splice(di,0,d);return r}
+function cobsDec(a){const r=[];let i=0;while(i<a.length){const d=a[i];if(a.length<i+d||d<1)return [];for(let k=1;k<d;k++)r.push(a[i+k]);i+=d;if(d<255&&i<a.length)r.push(0)}return r}
+const le16=n=>[n&255,(n>>>8)&255],le32=n=>[n&255,(n>>>8)&255,(n>>>16)&255,(n>>>24)&255];
+// tiny protobuf reader: returns {field:[values]} (varint numbers, fixed32 as raw 4 bytes, length-delimited as byte arrays)
+function pbRead(b){const o={};let i=0;const vi=()=>{let r=0,s=0,x;do{x=b[i++];r+=(x&127)*2**s;s+=7}while(x&128&&i<b.length);return r};
+  while(i<b.length){const k=vi(),f=Math.floor(k/8),w=k&7;let v;if(w===0)v=vi();else if(w===2){const n=vi();v=b.slice(i,i+n);i+=n}else if(w===5){v=b.slice(i,i+4);i+=4}else if(w===1){v=b.slice(i,i+8);i+=8}else break;(o[f]=o[f]||[]).push(v)}return o}
+const pbF=(o,f)=>o&&o[f]?o[f][0]:undefined;
+const pbSub=(o,f)=>{const v=pbF(o,f);return v instanceof Uint8Array||Array.isArray(v)?pbRead(Uint8Array.from(v)):null};
+const pbFloat=(o,f)=>{const v=pbF(o,f);if(!v||v.length!==4)return null;return new DataView(Uint8Array.from(v).buffer).getFloat32(0,true)};
+const PB={wake:'b202021a00',status:'b202020a00',subscribe:'f201060a040a020808'};
+const STATES=['standby','interference test','ready','recording','processing','error'];
+
+function r10Bytes(arr){const out=Uint8Array.from([R10.hdr,...arr]);R10.q=R10.q.then(()=>R10.wr.writeValueWithResponse?R10.wr.writeValueWithResponse(out):R10.wr.writeValue(out)).catch(e=>r10Log('write error: '+e.message));return R10.q}
+function r10Msg(bytes){const len=le16(2+bytes.length+2),body=[...len,...bytes],fr=[...body,...crc16(body)];let enc=[0,...cobsEnc(fr),0];r10Log('<- '+hx(bytes));while(enc.length){r10Bytes(enc.slice(0,19));enc=enc.slice(19)}}
+function r10Proto(hex,label){return new Promise(res=>{const p=unhx(hex),n=p.length;const c=R10.cnt;
+  R10.wait={c,res:v=>{R10.cnt++;res(v)}};r10Log('send '+label);r10Msg([0xb3,0x13,...le32(c),0,0,...le32(n),...le32(n),...p]);
+  setTimeout(()=>{if(R10.wait&&R10.wait.c===c){R10.wait=null;r10Log('no answer to '+label);res(null)}},5000)})}
+
+function r10Notify(e){const v=new Uint8Array(e.target.value.buffer.slice(e.target.value.byteOffset,e.target.value.byteOffset+e.target.value.byteLength));r10Log('-> '+hx(v));
+  let m=Array.from(v.slice(1));const h=v[0];
+  if(h===0||!R10.hs){if(hx(m).startsWith('010000000000000000010000')){R10.hdr=m[12];r10Bytes([0]);R10.hs=true;r10Log('handshake ok');R10.onHs&&R10.onHs()}return}
+  let done=false;if(m.length&&m[m.length-1]===0){done=true;m=m.slice(0,-1)}if(m.length&&m[0]===0){R10.buf=[];m=m.slice(1)}R10.buf.push(...m);
+  if(done&&R10.buf.length){const fr=cobsDec(R10.buf);R10.buf=[];if(fr.length>4)r10Frame(fr)}}
+
+function r10Frame(fr){const body=fr.slice(0,-2),c=crc16(body);if(c[0]!==fr[fr.length-2]||c[1]!==fr[fr.length-1])r10Log('crc mismatch');
+  const msg=fr.slice(2,-2),t=hx(msg.slice(0,2)).toUpperCase(),ack=[0];
+  if(t==='B413'||t==='B313'){ack.push(msg[2],msg[3],0,0,0,0,0,0,0);const pb=pbRead(Uint8Array.from(msg.slice(16)));
+    if(t==='B413'){const c2=msg[2]|(msg[3]<<8);if(R10.wait&&R10.wait.c===c2){const w=R10.wait;R10.wait=null;w.res(pb)}}
+    else setTimeout(()=>r10Event(pb),0)}
+  r10Msg([0x88,0x13,msg[0],msg[1],...ack])}
+
+function r10Event(pb){const ev=pbSub(pb,30),nt=ev&&pbSub(ev,3),det=nt&&pbSub(nt,1001);if(!det){r10Log('event (not a launch monitor alert)');return}
+  const st=pbSub(det,1);if(st){const s=pbF(st,1)||0;r10Log('state: '+(STATES[s]||s));r10Set('on',s===2?'Ready: hit away':'R10 is '+(STATES[s]||'busy'));if(s===0){r10Log('asleep, sending wake-up');r10Proto(PB.wake,'wake-up')}}
+  const er=pbSub(det,3);if(er){const codes=['unknown','overheating','radar saturation','tilted'];r10Log('R10 warning: '+(codes[pbF(er,1)||0]||pbF(er,1)))}
+  const mt=pbSub(det,2);if(mt){const id=pbF(mt,1)||0,b=pbSub(mt,3),cl=pbSub(mt,4);if(R10.shots.has(id)){r10Log('duplicate shot '+id);return}R10.shots.add(id);
+    const sp=b?pbFloat(b,3):null,la=b?pbFloat(b,1):null,dir=b?pbFloat(b,2):null,ch=cl?pbFloat(cl,1):null;
+    r10Log(`SHOT ${id}: ball speed ${sp==null?'-':sp.toFixed(2)+' m/s'}, launch ${la==null?'-':la.toFixed(1)}°, direction ${dir==null?'-':dir.toFixed(1)}°, club speed ${ch==null?'-':ch.toFixed(2)+' m/s'}`);
+    if(sp!=null)r10Shot({ev:Math.round(sp*2.23694*10)/10,la:la==null?null:Math.round(la*10)/10,dir:dir==null?null:Math.round(dir*10)/10})}}
+
+async function r10Shot(x){R10.last=x;
+  if(!S.pid){r10Log('no player selected, shot not saved');r10Set('on','Shot received, but add a player to save it');return}
+  let a=activeSession();
+  if(!a||!a.dev||!a.dev.r10){if(a&&!a.dev.r10){a.dev={...a.dev,r10:true}}else{a={id:uid(),playerId:S.pid,start:Date.now(),end:null,kind:'Live R10',dev:{r10:true,blast:false,pr:false},src:{},swings:[]};S.sessions.push(a);S.act=a.id}}
+  a.src={...a.src,ev:{device:'Garmin R10',method:'live Bluetooth'},la:{device:'Garmin R10',method:'live Bluetooth'},dir:{device:'Garmin R10',method:'live Bluetooth'}};
+  const s={id:uid(),t:Date.now(),live:'r10'};['ev','la','dir'].forEach(k=>{if(x[k]!=null&&isFinite(x[k]))s[k]=x[k]});
+  a.swings=[...(a.swings||[]),s];r10Set('on',`Last shot: ${s.ev} mph, ${s.la??'–'}°, ${s.dir??'–'}° (saved)`);
+  if(S.tab!=='park')safeRender();else parkView();await save('sessions/'+a.id,strip(a))}
+
+async function r10Connect(all){
+  if(R10.dev){try{R10.dev.gatt.disconnect()}catch(e){}return}
+  if(R10.state==='busy'){clearTimeout(R10.pickT);r10Log('cancelled');r10Set('off','');return}
+  if(!navigator.bluetooth){r10Set('err','This browser has no Bluetooth access. On iPhone or iPad, open Swing Lab in the Bluefy app instead of Safari.');r10Log('navigator.bluetooth is missing in this page');return}
+  let dev;try{r10Set('busy','Pick "Approach" in the list…');
+    const opt={optionalServices:[R10U.iface,R10U.meas,'device_information','battery_service']};r10Log('scanning for nearby devices');
+    // Bluefy's name filter misses the R10, so list every nearby device and let the person pick "Approach"
+    R10.pickT=setTimeout(()=>r10Log('still no answer from the device list 20 s after opening it: Bluefy may not be passing the choice back into this embedded page'),20000);
+    dev=await navigator.bluetooth.requestDevice({acceptAllDevices:true,...opt});clearTimeout(R10.pickT);r10Log('picked: '+(dev.name||'(no name)')+' id '+dev.id)}
+  catch(e){clearTimeout(R10.pickT);const blocked=e.name==='SecurityError';r10Set('err',blocked?'Bluetooth is blocked inside this Claude page (the page wrapper does not allow it).':e.name==='NotFoundError'?'No device chosen. Make sure the R10 light is solid blue (pairing mode) and try again.':'Could not open the device list: '+e.message);r10Log(e.name+': '+e.message);return}
+  R10.dev=dev;R10.hs=null;R10.hdr=0;R10.buf=[];R10.cnt=0;R10.wait=null;R10.q=Promise.resolve();
+  dev.addEventListener('gattserverdisconnected',()=>{r10Log('disconnected');R10.dev=null;R10.wr=null;r10Set('off','Disconnected')});
+  try{r10Set('busy','Connecting to '+(dev.name||'R10')+'…');r10Log('connecting to '+(dev.name||'device'));
+    const g=await dev.gatt.connect();
+    try{const ms=await g.getPrimaryService(R10U.meas);for(const u of R10U.measC){try{const ch=await ms.getCharacteristic(u);await ch.startNotifications();ch.addEventListener('characteristicvaluechanged',e=>r10Log('meas '+u.slice(4,8)+' '+hx(new Uint8Array(e.target.value.buffer))))}catch(e){r10Log('meas '+u.slice(4,8)+': '+e.message)}}}catch(e){r10Log('measurement service: '+e.message)}
+    const sv=await g.getPrimaryService(R10U.iface);R10.wr=await sv.getCharacteristic(R10U.write);const nt=await sv.getCharacteristic(R10U.notify);
+    nt.addEventListener('characteristicvaluechanged',r10Notify);await nt.startNotifications();r10Log('listening');
+    const hsOk=await new Promise(res=>{R10.onHs=()=>res(true);setTimeout(()=>res(false),10000);r10Bytes(unhx('000000000000000000010000'))});R10.onHs=null;
+    if(!hsOk){r10Set('err','The R10 connected but did not answer the handshake. Check the debug log.');return}
+    r10Set('busy','Waking the R10…');await r10Proto(PB.wake,'wake-up');
+    const st=await r10Proto(PB.status,'status');const s=st&&pbSub(st,38),sr=s&&pbSub(s,2),stt=sr&&pbSub(sr,1);const sv2=stt?(pbF(stt,1)||0):null;if(sv2!=null)r10Log('state: '+(STATES[sv2]||sv2));
+    const sub=await r10Proto(PB.subscribe,'subscribe to shots');
+    r10Set('on',sub?'Connected. '+(sv2===2?'Ready: hit away':'Waiting for the R10 to be ready'):'Connected, but the R10 did not confirm shot updates. Try a swing and check the log.')}
+  catch(e){r10Log(e.name+': '+e.message);r10Set('err','Connection failed: '+e.message);try{dev.gatt.disconnect()}catch(x){}}}
+
+function r10StatusHtml(){const c={on:'#168a7c',busy:'#b07a00',err:'var(--blast)',off:'var(--mut)'}[R10.state];
+  const t={on:'Connected',busy:'Working',err:'Not connected',off:'Not connected'}[R10.state];
+  return `<b style="color:${c}">${t}</b>${R10.msg?' · '+esc(R10.msg):''}`}
+function r10Card(){return `<div class="card dev" style="grid-column:1/-1"><div class="row sp"><h3>Live R10 link <span class="tag t-calc">beta</span></h3>${tag('r10')}</div>
+  <p class="small mut">Connects straight to the Garmin R10 over Bluetooth and logs each hit's exit velo, launch angle and direction automatically (tagged R10). Needs the Bluefy browser on iPhone or iPad; Safari can't use Bluetooth. Uses a community-decoded protocol, not an official Garmin one.</p>
+  <div class="row"><button class="pri" id="r10btn">${R10.dev?'Disconnect':'Connect R10'}</button><span id="r10st">${r10StatusHtml()}</span></div>
+  <details style="margin-top:10px"><summary class="small">Debug log (for troubleshooting)</summary><pre id="r10log" style="max-height:260px;overflow:auto;font-size:12px;background:var(--bg);padding:8px;border-radius:8px;white-space:pre-wrap;user-select:text">${esc(R10.log.join('\n'))}</pre></details></div>`}
+
+const VIEWS={dash:vDash,hit:vHit,park:()=>'',swing:vSwing,hist:vHist,players:vPlayers,devices:vDevices};
+
+function render(){
+  const sel=$('pSel');
+  sel.innerHTML=S.players.length?S.players.map(p=>`<option value="${esc(p.id)}" ${p.id===S.pid?'selected':''}>${esc(p.name)}</option>`).join(''):'<option value="">No players yet</option>';
+  document.querySelectorAll('#nav button').forEach(b=>b.setAttribute('aria-current',b.dataset.t===S.tab?'page':'false'));
+  for(const k in VIEWS){const el=$('v-'+k);el.classList.toggle('hide',k!==S.tab)}
+  const el=$('v-'+S.tab);
+  if(S.tab==='park'){parkView();return}
+  if(!S.loaded){el.innerHTML='<div class="card empty"><h2>Loading your data…</h2></div>';return}
+  const focus=document.activeElement&&document.activeElement.id;
+  el.innerHTML=VIEWS[S.tab]();
+  if(focus&&$(focus)&&el.contains($(focus)))$(focus).focus();
+  window.claude?.hot?.snapshot?.(()=>({tab:S.tab,pid:S.pid,draft:S.draft,act:S.act}));
+}
+
+// ---------- actions ----------
+function readDraft(){M.forEach(m=>{const i=$('in-'+m.k);if(i)S.draft[m.k]=i.value})}
+function parse(v){if(v==null)return null;v=String(v).trim().replace(',','.');if(!v)return null;const n=Number(v);return isFinite(n)?n:NaN}
+
+async function logSwing(){
+  const a=activeSession();if(!a)return;readDraft();
+  const s={id:uid(),t:Date.now()};let bad=null,any=false;
+  M.filter(m=>a.dev[m.d]).forEach(m=>{const v=parse(S.draft[m.k]);if(v===null)return;if(isNaN(v)){bad=m.l;return}s[m.k]=v;any=true});
+  if(bad){setStatus(bad+' needs a number.');return}
+  if(!any){setStatus('Enter at least one reading.');return}
+  setStatus('');
+  a.swings=[...(a.swings||[]),s];S.draft={};render();
+  const first=M.find(m=>a.dev[m.d]);if(first&&$('in-'+first.k))$('in-'+first.k).focus();
+  await save('sessions/'+a.id,strip(a));
+}
+const strip=s=>{const {id,...r}=s;return r};
+
+document.addEventListener('click',e=>{
+  const b=e.target.closest('button,input[type=checkbox]');if(!b)return;
+  const d=b.dataset;
+  if(d.t){readDraft();S.tab=d.t;S.arm=null;render();return}
+  if(d.go){readDraft();S.tab=d.go;if(d.fly){P.want='last';P.sid=null}render();return}
+  if(d.kind){S.newS.kind=d.kind;render();return}
+  if(d.dev){S.newS.dev[d.dev]=!S.newS.dev[d.dev];render();return}
+  if(b.id==='startS'){
+    if(!Object.values(S.newS.dev).some(Boolean)){setStatus('Pick at least one device.');return}
+    const src={};M.forEach(m=>{if(S.newS.dev[m.d])src[m.k]={device:DEV[m.d].n,method:m.est?'app estimate, entered by hand':'entered by hand'}});
+    const s={id:uid(),playerId:S.pid,start:Date.now(),end:null,kind:S.newS.kind,dev:{...S.newS.dev},src,swings:[]};
+    S.sessions.push(s);S.act=s.id;setStatus('');render();save('sessions/'+s.id,strip(s));return}
+  if(b.id==='logS'){logSwing();return}
+  if(b.id==='r10btn'){r10Connect();return}
+  if(b.id==='r10all'){r10Connect(true);return}
+  if(d.sg){const i=$('in-'+d.sg);const v=parse(i.value);if(v===null||isNaN(v)){i.value=i.value.startsWith('-')?i.value.slice(1):'-'+i.value}else i.value=String(-v);S.draft[d.sg]=i.value;i.focus();return}
+  if(b.id==='undo'){const a=activeSession();if(a&&a.swings.length){a.swings=a.swings.slice(0,-1);render();save('sessions/'+a.id,strip(a))}return}
+  if(b.id==='endS'){const a=activeSession();if(!a)return;readDraft();
+    if(!(a.swings||[]).length){S.sessions=S.sessions.filter(x=>x!==a);save('sessions/'+a.id,null)}else{a.end=Date.now();save('sessions/'+a.id,strip(a))}
+    S.act=null;S.draft={};S.tab=(a.swings||[]).length?'hist':'dash';S.open=(a.swings||[]).length?a.id:null;render();return}
+  if(d.delsw){if(S.arm!=='sw'+d.delsw){S.arm='sw'+d.delsw;readDraft();render();return}const a=activeSession();if(a){a.swings=a.swings.filter(s=>s.id!==d.delsw);S.arm=null;readDraft();render();save('sessions/'+a.id,strip(a))}return}
+  if(d.dels){if(S.arm!=='s'+d.dels){S.arm='s'+d.dels;render();return}S.sessions=S.sessions.filter(s=>s.id!==d.dels);S.cmp=S.cmp.filter(x=>x!==d.dels);if(S.open===d.dels)S.open=null;S.arm=null;render();save('sessions/'+d.dels,null);return}
+  if(d.cmp!==undefined){const id=d.cmp;S.cmp=S.cmp.includes(id)?S.cmp.filter(x=>x!==id):[...S.cmp,id].slice(-2);render();return}
+  if(b.id==='clrCmp'){S.cmp=[];render();return}
+  if(d.open!==undefined){S.open=d.open||null;render();return}
+  if(d.pick){S.pid=d.pick;S.arm=null;render();return}
+  if(d.editp){S.editP=d.editp;render();return}
+  if(b.id==='pCancel'){S.editP=null;render();return}
+  if(d.delp){if(S.arm!=='p'+d.delp){S.arm='p'+d.delp;render();return}
+    const id=d.delp;S.players=S.players.filter(p=>p.id!==id);const gone=S.sessions.filter(s=>s.playerId===id);S.sessions=S.sessions.filter(s=>s.playerId!==id);
+    if(S.pid===id)S.pid=S.players[0]?.id||null;S.arm=null;render();save('players/'+id,null);gone.forEach(s=>save('sessions/'+s.id,null));return}
+});
+document.addEventListener('submit',e=>{
+  if(e.target.id!=='pForm')return;e.preventDefault();
+  const g=k=>$('pf-'+k).value.trim();
+  const name=g('name');if(!name){setStatus('Enter a name.');return}
+  const p={name,age:g('age'),team:g('team'),pos:g('pos'),bats:g('bats'),ht:g('ht'),wt:g('wt'),bat:g('bat')};
+  const id=S.editP||uid();
+  const i=S.players.findIndex(x=>x.id===id);
+  if(i>=0)S.players[i]={id,...p};else{S.players.push({id,...p});S.pid=id}
+  S.editP=null;setStatus('');render();save('players/'+id,p);
+});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id&&e.target.id.startsWith('in-')){e.preventDefault();logSwing()}});
+document.addEventListener('input',e=>{if(e.target.id&&e.target.id.startsWith('in-'))S.draft[e.target.id.slice(3)]=e.target.value});
+$('pSel').addEventListener('change',e=>{readDraft();S.pid=e.target.value||null;S.cmp=[];S.open=null;render()});
+
+// ---------- 3D ballpark (Bellingham theme) ----------
+const P={ready:false,loading:false,failed:false,sid:null,want:null,fly:null,queue:[],marks:[],cam:{mode:'plate',az:0,el:0.02,dist:230,tx:0,ty:10,tz:-200},raf:0};
+const FENCE=th=>300; // 300 ft fence all the way around
+const BASE=80,MOUND=54;
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+function traj(sw){
+  if(!num(sw.ev)||sw.ev<=0)return null;
+  const la=num(sw.la)?sw.la:10,dir=num(sw.dir)?sw.dir:0,ground=la<8;
+  const m=0.145,A=Math.PI*0.0366**2,k=0.5*1.2*0.35*A/m,kl=0.5*1.2*0.15*A/m,dt=1/60;
+  let v=sw.ev*0.44704,th=la*Math.PI/180,vx=v*Math.cos(th),vy=v*Math.sin(th),x=0,y=0.9,t=0,landT=null,landX=null,rolling=false;
+  const pts=[[0,0.9,0]];
+  while(t<14){
+    if(rolling){vx-=3.2*dt;if(vx<=0)break;x+=vx*dt;t+=dt;pts.push([x,0,t]);continue}
+    const sp=Math.hypot(vx,vy),lift=ground?0:kl; // grounders get no backspin lift
+    vx+=(-k*sp*vx-lift*sp*vy)*dt;vy+=(-9.81-k*sp*vy+lift*sp*vx)*dt;x+=vx*dt;y+=vy*dt;t+=dt;
+    if(y<=0){y=0;pts.push([x,0,t]);
+      if(landT===null){landT=t;landX=x}
+      if(!ground)break;
+      // bounce on the turf: lose height and some speed each hop, then roll
+      vy=-vy*0.55;vx*=0.82;if(vy<0.6){vy=0;rolling=true}
+      continue}
+    pts.push([x,y,t])}
+  const ft=3.281;let total=x*ft;
+  if(num(sw.dist)&&sw.dist>0&&total>0){const sc=sw.dist/total;pts.forEach(p=>p[0]*=sc);total=sw.dist}
+  const d=dir*Math.PI/180;
+  return{pts:pts.map(([h,yy,tt])=>({x:h*ft*Math.sin(d),y:yy*ft,z:-h*ft*Math.cos(d),t:tt})),dist:total,hang:landT??t,est:!(num(sw.dist)&&sw.dist>0),sw,ground};
+}
+
+function loadThree(){
+  if(P.loading||P.initing)return;
+  if(window.THREE){P.initing=true;initPark();return}P.loading=true;parkMsg('Loading the 3D ballpark…');
+  const sc=document.createElement('script');sc.src='https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js';
+  sc.onload=()=>{P.loading=false;P.initing=true;initPark()};
+  sc.onerror=()=>{P.loading=false;P.failed=true;parkMsg('The 3D field could not load. Check your connection and open this tab again.')};
+  document.head.appendChild(sc);
+}
+function parkMsg(t){const m=$('parkMsg');m.textContent=t||'';m.classList.toggle('hide',!t)}
+
+function paintPanorama(){
+  // sky only, colour-matched to the team photo so its faded top blends in; nothing is drawn on the horizon
+  const c=document.createElement('canvas');c.width=64;c.height=1024;const g=c.getContext('2d');
+  const sky=g.createLinearGradient(0,0,0,853);sky.addColorStop(0,'#2560c8');sky.addColorStop(.19,'#2f75d9');sky.addColorStop(.45,'#3f86e0');sky.addColorStop(.75,'#72b2ef');sky.addColorStop(1,'#a6d2f5');
+  g.fillStyle=sky;g.fillRect(0,0,64,853);g.fillStyle='#2f4632';g.fillRect(0,853,64,171);
+  return c;
+}
+function textSprite(t,sz,bg){
+  const c=document.createElement('canvas'),g=c.getContext('2d');g.font=`700 ${sz}px Barlow Condensed, sans-serif`;const w=Math.ceil(g.measureText(t).width)+sz;c.width=w;c.height=sz*1.5;
+  g.font=`700 ${sz}px Barlow Condensed, sans-serif`;if(bg){g.fillStyle=bg;g.fillRect(0,0,c.width,c.height)}g.fillStyle='#fff';g.textBaseline='middle';g.fillText(t,sz/2,c.height/2);
+  const tx=new THREE.CanvasTexture(c);const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:tx,depthWrite:false}));sp.scale.set(w/c.height,1,1);return sp;
+}
+
+async function initPark(){
+  const T=THREE,cv=$('parkCv');
+  const img=src=>new Promise(res=>{const i=new Image();i.onload=()=>res(i);i.onerror=()=>res(null);i.src=src});
+  const [gI,cI,lI]=await Promise.all([img('grass.jpg'),img('clay.jpg'),img('logo.png')]);
+  let r;try{r=new T.WebGLRenderer({canvas:cv,antialias:true})}catch(e){P.failed=true;parkMsg('This device could not start 3D graphics.');return}
+  r.setPixelRatio(Math.min(devicePixelRatio||1,2));r.outputEncoding=T.sRGBEncoding;r.toneMapping=T.ACESFilmicToneMapping;r.toneMappingExposure=0.82;r.shadowMap.enabled=true;r.shadowMap.type=T.PCFSoftShadowMap;
+  const ANI=r.capabilities.getMaxAnisotropy();
+  const tex=(im,rx,ry)=>{if(!im)return null;const c=document.createElement('canvas');c.width=c.height=256;c.getContext('2d').drawImage(im,0,0,256,256);const t=new T.CanvasTexture(c);t.wrapS=t.wrapT=T.MirroredRepeatWrapping;t.repeat.set(rx,ry??rx);t.anisotropy=ANI;t.encoding=T.sRGBEncoding;return t};
+  const sc=new T.Scene();sc.background=new T.Color(0x2560c8);sc.fog=new T.Fog(0xb9d6ea,1400,3400);
+  const cam=new T.PerspectiveCamera(50,1,1,7000);
+  sc.add(new T.HemisphereLight(0xdcecff,0x4b5a3c,0.7));const sun=new T.DirectionalLight(0xfff3df,1.45);sun.position.set(-260,420,160);sun.target.position.set(0,0,-160);sc.add(sun,sun.target);
+  sun.castShadow=true;Object.assign(sun.shadow.camera,{left:-420,right:420,top:420,bottom:-420,near:20,far:1400});sun.shadow.mapSize.set(2048,2048);sun.shadow.bias=-0.0006;
+  const flat=(geo,color,y,opts)=>{const m=new T.Mesh(geo,new T.MeshStandardMaterial(Object.assign({color,roughness:.95,metalness:0},opts||{})));m.rotation.x=-Math.PI/2;m.position.y=y;m.receiveShadow=true;sc.add(m);return m};
+  // painted panorama (far sides and behind home)
+  const pano=new T.Mesh(new T.CylinderGeometry(3000,3000,1500,64,1,true),new T.MeshBasicMaterial({map:new T.CanvasTexture(paintPanorama()),side:T.BackSide,fog:false}));pano.position.y=500;sc.add(pano);
+  // real skyline from the team photo, wrapped behind the outfield (Mt. Baker, Old City Hall, the bay)
+  // the photo covers 120 degrees; mirrored strips of its own edges carry the city and bay on past the foul poles
+  const SKY_R=304,PH_HALF=60,EXT=0.4; // right up against the fence, so the city sits right over the wall
+  const skyImg=new Image();skyImg.onload=()=>{
+    const w=skyImg.naturalWidth,h=skyImg.naturalHeight,e=Math.round(w*EXT),W=w+2*e;
+    const a=document.createElement('canvas');a.width=W;a.height=h;const ga=a.getContext('2d');
+    ga.drawImage(skyImg,e,0);
+    ga.save();ga.translate(e,0);ga.scale(-1,1);ga.drawImage(skyImg,0,0,e,h,0,0,e,h);ga.restore();
+    ga.save();ga.translate(e+w+e,0);ga.scale(-1,1);ga.drawImage(skyImg,w-e,0,e,h,0,0,e,h);ga.restore();
+    const c=document.createElement('canvas');c.width=W;c.height=h;const g=c.getContext('2d');
+    g.translate(W,0);g.scale(-1,1);g.drawImage(a,0,0);g.setTransform(1,0,0,1,0,0);
+    // fade the top and the outer ends into the painted sky
+    g.globalCompositeOperation='destination-in';
+    const v=g.createLinearGradient(0,0,0,h);v.addColorStop(0,'rgba(0,0,0,0)');v.addColorStop(.3,'rgba(0,0,0,1)');g.fillStyle=v;g.fillRect(0,0,W,h);
+    const hz=g.createLinearGradient(0,0,W,0);hz.addColorStop(0,'rgba(0,0,0,0)');hz.addColorStop(.05,'rgba(0,0,0,1)');hz.addColorStop(.95,'rgba(0,0,0,1)');hz.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=hz;g.fillRect(0,0,W,h);
+    const half=PH_HALF*(W/w)*Math.PI/180,H=SKY_R*(PH_HALF*2*Math.PI/180)*h/w;
+    const m=new T.Mesh(new T.CylinderGeometry(SKY_R,SKY_R,H,96,1,true,Math.PI-half,half*2),new T.MeshBasicMaterial({map:Object.assign(new T.CanvasTexture(c),{encoding:T.sRGBEncoding,anisotropy:ANI}),side:T.BackSide,transparent:true,fog:false,depthWrite:false,toneMapped:false}));
+    m.position.y=H/2-6;m.renderOrder=-1;sc.add(m);kick()};
+  skyImg.src='skyline.jpg';
+  // ground beyond the park
+  flat(new T.CircleGeometry(3000,64),0x3b4437,-0.5);
+  // foul territory turf
+  flat(new T.CircleGeometry(302,64),gI?0xc4e0a8:0x3c8a36,0,{map:tex(gI,150)});
+  // fair territory: stripes fanning out from home plate, like the photo
+  const fs=new T.Shape();fs.moveTo(0,0);for(let i=0;i<=60;i++){const th=(-45+i*1.5)*Math.PI/180,rr=FENCE(th);fs.lineTo(rr*Math.sin(th),rr*Math.cos(th))}fs.lineTo(0,0);
+  const st=document.createElement('canvas');st.width=1024;st.height=1024;const sg=st.getContext('2d');
+  for(let i=0;i<18;i++){const a0=(-45+i*5)*Math.PI/180,a1=a0+5*Math.PI/180;sg.fillStyle=i%2?'rgba(255,255,220,.06)':'rgba(0,25,0,.32)';sg.beginPath();sg.moveTo(512,1024);sg.lineTo(512+1600*Math.sin(a0),1024-1600*Math.cos(a0));sg.lineTo(512+1600*Math.sin(a1),1024-1600*Math.cos(a1));sg.closePath();sg.fill()}
+  const stx=new T.CanvasTexture(st);stx.repeat.set(1/800,1/800);stx.offset.set(0.5,0);
+  flat(new T.ShapeGeometry(fs),gI?0xc4e0a8:0x3a8f34,0.05,{map:tex(gI,1/6)});
+  // mowing pattern laid over the turf
+  const ov=new T.Mesh(new T.ShapeGeometry(fs),new T.MeshBasicMaterial({map:stx,transparent:true,depthWrite:false}));ov.rotation.x=-Math.PI/2;ov.position.y=0.07;sc.add(ov);
+  // warning track
+  const wt=new T.Shape();for(let i=0;i<=60;i++){const th=(-45+i*1.5)*Math.PI/180,rr=FENCE(th);i?wt.lineTo(rr*Math.sin(th),rr*Math.cos(th)):wt.moveTo(rr*Math.sin(th),rr*Math.cos(th))}for(let i=60;i>=0;i--){const th=(-45+i*1.5)*Math.PI/180,rr=FENCE(th)-12;wt.lineTo(rr*Math.sin(th),rr*Math.cos(th))}
+  flat(new T.ShapeGeometry(wt),cI?0xffffff:0x5a2c22,0.1,{map:tex(cI,1/5)});
+  // infield skin, grass diamond, mound, home circle (dark red-brown clay as in the photo)
+  const dirt=cI?0xffffff:0x5e2e24,clay=n=>({map:tex(cI,n)});
+  flat(new T.CircleGeometry(BASE*0.9,64),dirt,0.12,clay(BASE*1.8/5)).position.z=-MOUND;
+  const ig=flat(new T.PlaneGeometry(BASE-12,BASE-12),gI?0xc4e0a8:0x3f9a36,0.16,{map:tex(gI,(BASE-12)/6)});ig.rotation.z=Math.PI/4;ig.position.z=-BASE/Math.SQRT2;
+  flat(new T.CircleGeometry(16,40),dirt,0.2,clay(32/5));
+  const md=new T.Mesh(new T.CylinderGeometry(9,10,0.9,40),new T.MeshStandardMaterial({color:dirt,roughness:1,...clay(4)}));md.position.set(0,0.45,-MOUND);md.receiveShadow=true;sc.add(md);
+  const white=new T.MeshLambertMaterial({color:0xffffff});
+  [[BASE/Math.SQRT2,-BASE/Math.SQRT2],[0,-BASE*Math.SQRT2],[-BASE/Math.SQRT2,-BASE/Math.SQRT2]].forEach(([x,z])=>{const b=new T.Mesh(new T.BoxGeometry(1.5,0.4,1.5),white);b.position.set(x,0.4,z);b.rotation.y=Math.PI/4;sc.add(b)});
+  const hp=new T.Mesh(new T.CylinderGeometry(1,1,0.3,5),white);hp.position.set(0,0.3,0);hp.rotation.y=Math.PI/2;sc.add(hp);
+  const rub=new T.Mesh(new T.BoxGeometry(2,0.3,0.5),white);rub.position.set(0,1.05,-MOUND);sc.add(rub);
+  // batter's boxes
+  [-1,1].forEach(sd=>{const cx=sd*3.4;[[cx-2,0,0.3,6],[cx+2,0,0.3,6],[cx,-3,4.3,0.3],[cx,3,4.3,0.3]].forEach(([x,z,w,d])=>{const l=new T.Mesh(new T.BoxGeometry(w,0.1,d),white);l.position.set(x,0.3,z);sc.add(l)})});
+  // foul lines and poles
+  [-45,45].forEach(a=>{const th=a*Math.PI/180,L=FENCE(th);const l=new T.Mesh(new T.BoxGeometry(0.6,0.1,L),white);l.position.set(Math.sin(th)*L/2,0.3,-Math.cos(th)*L/2);l.rotation.y=-th;sc.add(l);
+    const pole=new T.Mesh(new T.CylinderGeometry(0.6,0.6,40,8),new T.MeshLambertMaterial({color:0xffd400}));pole.position.set(Math.sin(th)*L,20,-Math.cos(th)*L);sc.add(pole)});
+  // navy outfield wall with Whatcom Prep lettering
+  const WALL=10,wc=document.createElement('canvas');wc.width=8192;wc.height=160;const wg=wc.getContext('2d');
+  wg.fillStyle='#0f1d39';wg.fillRect(0,0,8192,160);wg.fillStyle='#23a796';wg.fillRect(0,0,8192,7);
+  wg.fillStyle='#fff';wg.textAlign='center';wg.textBaseline='middle';
+  const wtext=(t,x,y,sz,col)=>{wg.font=`700 ${sz}px "Barlow Condensed", Georgia, serif`;wg.fillStyle=col||'#fff';wg.fillText(t,x,y)};
+  const logo=x=>{if(lI){wg.save();wg.beginPath();wg.arc(x,82,68,0,7);wg.fillStyle='#fff';wg.fill();wg.drawImage(lI,x-68,14,136,136);wg.restore();return}wg.font='italic 800 92px Georgia, serif';wg.fillStyle='#3fb6c0';wg.fillText('WP',x,86);wg.strokeStyle='#fff';wg.lineWidth=2;wg.strokeText('WP',x,86)};
+  const bar=x=>{wg.fillStyle='#3fb6c0';wg.fillRect(x-260,66,520,10);wg.fillStyle='#ffffff';wg.fillRect(x-260,82,520,6);wg.fillStyle='#3fb6c0';wg.fillRect(x-260,94,520,4)};
+  wtext('DISCIPLINE',260,48,36);wtext('COMPETE',260,84,36);wtext('BELONG',260,120,36);
+  bar(1500);logo(2350);wtext('WHATCOM PREP BASEBALL',4096,88,104);logo(5840);bar(6690);
+  wtext('WHATCOM PREP',7930,62,40);wtext('BASEBALL',7930,104,40);
+  wg.font='700 56px "Barlow Condensed", sans-serif';wg.fillStyle='#fff';
+  const wtex=new T.CanvasTexture(wc);wtex.anisotropy=8;
+  const fp=[],fu=[],fi=[];for(let i=0;i<=90;i++){const th=(-45+i)*Math.PI/180,rr=FENCE(th),x=rr*Math.sin(th),z=-rr*Math.cos(th);fp.push(x,0,z,x,WALL,z);fu.push(i/90,0,i/90,1);if(i){const a=(i-1)*2;fi.push(a,a+2,a+1,a+1,a+2,a+3)}}
+  const fg=new T.BufferGeometry();fg.setAttribute('position',new T.Float32BufferAttribute(fp,3));fg.setAttribute('uv',new T.Float32BufferAttribute(fu,2));fg.setIndex(fi);fg.computeVertexNormals();
+  const wallM=new T.Mesh(fg,new T.MeshStandardMaterial({map:wtex,side:T.DoubleSide,roughness:.8}));wallM.castShadow=true;sc.add(wallM);
+  [[-45,'300'],[-22,'300'],[0,'300'],[22,'300'],[45,'300']].forEach(([a,t])=>{const th=a*Math.PI/180,rr=FENCE(th)-0.6;const sp=textSprite(t,64);sp.scale.multiplyScalar(4);sp.position.set(rr*Math.sin(th),WALL-3.2,-rr*Math.cos(th));sc.add(sp)});
+  // light towers right at the outfield fence
+  const towerMat=new T.MeshStandardMaterial({color:0x8d959c,roughness:.6,metalness:.4}),lampMat=new T.MeshBasicMaterial({color:0xfffdf2});
+  [-38,-13,13,38].forEach(a=>{const th=a*Math.PI/180,rr=FENCE(th)+1.5,tw=new T.Group();
+    const pole=new T.Mesh(new T.CylinderGeometry(0.9,1.5,88,10),towerMat);pole.position.y=44;tw.add(pole);
+    const frame=new T.Mesh(new T.BoxGeometry(17,10,1.2),towerMat);frame.position.y=90;tw.add(frame);
+    for(let q=0;q<2;q++)for(let k=0;k<4;k++){const l=new T.Mesh(new T.CylinderGeometry(1.6,1.6,1.4,12),lampMat);l.rotation.x=Math.PI/2;l.position.set(-6+k*4,87.6+q*4.8,1.2);tw.add(l)}
+    tw.position.set(rr*Math.sin(th),0,-rr*Math.cos(th));tw.lookAt(0,0,0);sc.add(tw)});
+  // side fences down both lines, so foul territory ends in a fence too
+  [[45,110],[-110,-45]].forEach(([a0,a1])=>{const pp=[],ii=[];for(let k=0;k<=40;k++){const th=(a0+(a1-a0)*k/40)*Math.PI/180,x=300*Math.sin(th),z=-300*Math.cos(th);pp.push(x,0,z,x,8,z);if(k){const q=(k-1)*2;ii.push(q,q+2,q+1,q+1,q+2,q+3)}}
+    const gg=new T.BufferGeometry();gg.setAttribute('position',new T.Float32BufferAttribute(pp,3));gg.setIndex(ii);gg.computeVertexNormals();const fm=new T.Mesh(gg,new T.MeshStandardMaterial({color:0x13284a,side:T.DoubleSide,roughness:.8}));fm.castShadow=true;sc.add(fm)});
+  // linear-light colour handling: convert hex colours and canvas textures to sRGB-aware values once
+  const seen=new Set();sc.traverse(o=>{const ms=o.material?[].concat(o.material):[];ms.forEach(mt=>{if(seen.has(mt))return;seen.add(mt);if(mt.color)mt.color.convertSRGBToLinear();if(mt.map&&mt.map.encoding!==T.sRGBEncoding){mt.map.encoding=T.sRGBEncoding;mt.map.needsUpdate=true}if(mt.isMeshBasicMaterial&&mt.side===T.BackSide)mt.toneMapped=false})});
+  [...sc.children].forEach(o=>{if(o.isMesh&&!o.receiveShadow&&!(o.material&&o.material.side===T.BackSide))o.castShadow=true});
+  // ball, trail, shadow, landing marks
+  const ball=new T.Mesh(new T.SphereGeometry(0.5,16,12),new T.MeshLambertMaterial({color:0xffffff,emissive:0x444444,transparent:true}));sc.add(ball);ball.visible=false;
+  const shadow=new T.Mesh(new T.CircleGeometry(0.6,16),new T.MeshBasicMaterial({color:0x000000,transparent:true,opacity:.35}));shadow.rotation.x=-Math.PI/2;sc.add(shadow);shadow.visible=false;
+  const trailG=new T.BufferGeometry();trailG.setAttribute('position',new T.Float32BufferAttribute(new Float32Array(3*1200),3));trailG.setDrawRange(0,0);
+  const trail=new T.Line(trailG,new T.LineBasicMaterial({color:0xff7a45,toneMapped:false,transparent:true}));trail.frustumCulled=false;sc.add(trail);
+  const marks=new T.Group();sc.add(marks);
+  // the skyline photo writes no depth and sits just past the fence: draw the ball, its trail, shadow and landing marks after it,
+  // so a home run stays visible as it flies over the city instead of vanishing behind the photo
+  ball.renderOrder=trail.renderOrder=shadow.renderOrder=1;
+  Object.assign(P,{T,r,sc,camera:cam,ball,shadow,trail,trailG,marks,ready:true});
+  parkMsg('');
+  // orbit controls (drag / pinch / wheel)
+  let drag=null,pinch=null;
+  cv.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY,id:e.pointerId};cv.setPointerCapture(e.pointerId);if(P.cam.mode==='follow')setCam('plate')});
+  cv.addEventListener('pointermove',e=>{if(!drag||pinch)return;P.cam.az-=(e.clientX-drag.x)*0.005;P.cam.el=Math.max(0.02,Math.min(1.45,P.cam.el+(e.clientY-drag.y)*0.004));drag.x=e.clientX;drag.y=e.clientY;kick()});
+  cv.addEventListener('pointerup',()=>drag=null);cv.addEventListener('pointercancel',()=>drag=null);
+  cv.addEventListener('wheel',e=>{e.preventDefault();P.cam.dist=Math.max(80,Math.min(1400,P.cam.dist*(1+e.deltaY*0.001)));kick()},{passive:false});
+  cv.addEventListener('touchstart',e=>{if(e.touches.length===2){pinch=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);drag=null}},{passive:true});
+  cv.addEventListener('touchmove',e=>{if(pinch&&e.touches.length===2){const d=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);P.cam.dist=Math.max(80,Math.min(1400,P.cam.dist*pinch/d));pinch=d;kick()}},{passive:true});
+  cv.addEventListener('touchend',e=>{if(e.touches.length<2)pinch=null},{passive:true});
+  const ro=new ResizeObserver(()=>{sizePark();kick()});ro.observe($('parkStage'));
+  sizePark();parkView();
+}
+function sizePark(){if(!P.ready)return;const st=$('parkStage'),w=st.clientWidth,h=st.clientHeight;if(!w||!h)return;P.r.setSize(w,h,false);P.camera.aspect=w/h;
+  // TV mode: lift the picture so the ball in flight sits above the stats strip at the bottom
+  if(document.body.classList.contains('tv'))P.camera.setViewOffset(w,h,0,Math.round(h*(w>h?0.16:0.1)),w,h);else P.camera.clearViewOffset();
+  P.camera.updateProjectionMatrix()}
+function setCam(m){P.cam.mode=m;Object.assign(P.cam,m==='high'?{az:0,el:1.05,dist:560,tx:0,ty:0,tz:-170}:m==='plate'?{az:0,el:0.02,dist:230,tx:0,ty:10,tz:-200}:m==='stands'?{az:0.55,el:0.16,dist:360,tx:0,ty:30,tz:-170}:{});document.querySelectorAll('[data-cam]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.cam===m));kick()}
+function placeCam(){const c=P.cam,k=P.cam;if(c.mode==='follow'&&P.ball.visible){const b=P.ball.position,d=Math.hypot(b.x,b.z),ux=d>1?b.x/d:0,uz=d>1?b.z/d:-1,back=Math.max(d-55,-50);
+    P.fdir=P.fdir?{x:P.fdir.x+(ux-P.fdir.x)*0.12,z:P.fdir.z+(uz-P.fdir.z)*0.12}:{x:ux,z:uz};
+    // overhead chase: about 55 ft behind and 32 ft above the ball, looking down on it at about 30 degrees, so a home run is seen dropping over the fence from above
+    P.camera.position.lerp(new P.T.Vector3(P.fdir.x*back,Math.max(b.y+32,42),P.fdir.z*back),0.22);P.camera.lookAt(b.x+P.fdir.x*20,b.y*0.8,b.z+P.fdir.z*20);return}
+  const x=k.tx+Math.sin(k.az)*Math.cos(k.el)*k.dist,y=k.ty+Math.sin(k.el)*k.dist,z=k.tz+Math.cos(k.az)*Math.cos(k.el)*k.dist;P.camera.position.set(x,Math.max(y,4),z);P.camera.lookAt(k.tx,k.ty,k.tz)}
+function evColor(ev,lo,hi){const t=(ev-lo)/((hi-lo)||1);return t>.66?0xff7a45:t>.33?0xffd166:0xbfe3ff}
+function setMarks(list){const T=P.T;while(P.marks.children.length){const m=P.marks.children.pop();m.geometry.dispose();m.material.dispose()}
+  const evs=list.map(s=>s.ev).filter(num),lo=Math.min(...evs,40),hi=Math.max(...evs,80);
+  list.forEach(s=>{const tr=traj(s);if(!tr)return;const e=tr.pts[tr.pts.length-1];const m=new T.Mesh(new T.CircleGeometry(5,20),new T.MeshBasicMaterial({color:evColor(s.ev,lo,hi),transparent:true}));m.renderOrder=1;m.rotation.x=-Math.PI/2;m.position.set(e.x,0.6,e.z);P.marks.add(m)})}
+// ---------- simulated hit / out calls (estimates against a standard 13U defence, not measured) ----------
+const FLD=[ // where each fielder starts: angle from straightaway (deg, + = right field), feet from home, speed ft/s
+  {p:'pitcher',n:1,a:0,r:54,v:16},{p:'first baseman',n:3,a:33,r:88,v:17},{p:'second baseman',n:4,a:13,r:120,v:18},
+  {p:'shortstop',n:6,a:-13,r:120,v:18},{p:'third baseman',n:5,a:-33,r:88,v:17},
+  {p:'left fielder',n:7,a:-27,r:215,v:21,of:1},{p:'center fielder',n:8,a:0,r:240,v:21,of:1},{p:'right fielder',n:9,a:27,r:215,v:21,of:1}
+].map(f=>({...f,x:f.r*Math.sin(f.a*Math.PI/180),z:-f.r*Math.cos(f.a*Math.PI/180)}));
+const RES={'1B':'Single','2B':'Double','3B':'Triple','HR':'Home run','OUT':'Out','FOUL':'Foul ball'};
+const TB={'1B':1,'2B':2,'3B':3,'HR':4};
+const bbType=la=>la<10?'Ground ball':la<25?'Line drive':la<=50?'Fly ball':'Pop-up';
+const ofName=dir=>dir<-27?'left field':dir<-9?'left-center':dir<=9?'center field':dir<=27?'right-center':'right field';
+function outcome(sw){
+  const tr=traj(sw);if(!tr)return null;
+  const la=num(sw.la)?sw.la:10,dir=num(sw.dir)?sw.dir:0,type=bbType(la),pts=tr.pts;
+  const out=(f,verb)=>({res:'OUT',type,fielder:f.p,text:verb+' to '+f.p});
+  const hit=(res,text)=>({res,type,text});
+  if(Math.abs(dir)>45)return{res:'FOUL',type,text:type+' foul'};
+  const hor=q=>Math.hypot(q.x,q.z),RUN=4.4,ARM=65; // batter to first ~4.4 s; throws ~65 ft/s
+  const first={x:80/Math.SQRT2,z:-80/Math.SQRT2};
+  if(la<10){ // ground ball: who gets to it first, and can they throw the runner out?
+    let best=null;
+    for(const f of FLD.filter(f=>!f.of)){
+      const dA=(f.a-dir)*Math.PI/180,along=f.r*Math.cos(dA),lat=Math.abs(f.r*Math.sin(dA));
+      let tf,px,pz;
+      if(tr.dist<along){const e=pts[pts.length-1];px=e.x;pz=e.z;tf=Math.max(e.t,Math.hypot(px-f.x,pz-f.z)/f.v+0.3)}
+      else{const q=pts.find(q=>hor(q)>=along);if(!q)continue;const need=Math.max(0,lat-3)/(f.v*0.8)+(f.n===1?0.75:0.4)+(lat>12?0.5:0);if(need>q.t)continue;tf=q.t+(lat>12?0.5:0);px=q.x;pz=q.z}
+      const tot=tf+0.5+Math.hypot(px-first.x,pz-first.z)/ARM;
+      if(!best||tf<best.tf)best={f,tf,tot}}
+    if(best)return best.tot<=RUN?out(best.f,'Ground out'):hit('1B','Infield single to '+best.f.p);
+    const side=dir<-8?'the left side':dir>8?'the right side':'the middle';
+    return hit(Math.abs(dir)>38&&tr.dist>200?'2B':'1B','Ground ball through '+side+' into '+ofName(dir))}
+  // air ball: home run, catch (including line drives snagged by infielders), or where it drops
+  const atFence=pts.find(q=>hor(q)>=FENCE(0));
+  if(atFence&&atFence.y>10)return hit('HR','Over the fence in '+ofName(dir));
+  const land=pts.find((q,i)=>i>0&&q.y===0)||pts[pts.length-1],hang=land.t,verb=la<25?'Line out':la<=50?'Fly out':'Pop out';
+  let catchF=null,margin=-1e9;
+  for(const f of FLD){
+    const reach=f.v*Math.max(0,hang-0.4)+3,m=reach-Math.hypot(land.x-f.x,land.z-f.z);
+    if(m>=0&&m>margin){margin=m;catchF=f}
+    if(!f.of&&la<25){const dA=(f.a-dir)*Math.PI/180,along=f.r*Math.cos(dA),lat=Math.abs(f.r*Math.sin(dA)),q=pts.find(q=>hor(q)>=along);
+      if(q&&q.y<8&&lat<=5+f.v*Math.max(0,q.t-0.3)&&!catchF){catchF=f;margin=0}}}
+  if(catchF)return out(catchF,verb);
+  const late=Math.min(...FLD.filter(f=>f.of).map(f=>Math.hypot(land.x-f.x,land.z-f.z)/f.v+0.4))-hang,d=hor(land);
+  const gap=Math.abs(dir)>=9&&Math.abs(dir)<=27||Math.abs(dir)>38;
+  const res=d>=270&&gap&&late>2.5?'3B':d>=245||late>2.2&&d>=150?'2B':'1B';
+  return hit(res,type+' to '+ofName(dir))}
+function callText(o){return o?RES[o.res]+(o.res==='OUT'||o.res==='FOUL'?' · '+o.text:' · '+o.text):''}
+function sessStats(sw){
+  const os=sw.filter(s=>num(s.ev)).map(outcome).filter(Boolean),ab=os.filter(o=>o.res!=='FOUL');
+  const h=ab.filter(o=>TB[o.res]),tb=h.reduce((a,o)=>a+TB[o.res],0),c=k=>h.filter(o=>o.res===k).length,t=k=>ab.filter(o=>o.type===k).length;
+  const f3=v=>ab.length?(v/ab.length).toFixed(3).replace(/^0/,''):'–';
+  return{ab:ab.length,h:h.length,avg:f3(h.length),slg:f3(tb),b1:c('1B'),b2:c('2B'),b3:c('3B'),hr:c('HR'),gb:t('Ground ball'),ld:t('Line drive'),fb:t('Fly ball'),pu:t('Pop-up'),fouls:os.length-ab.length}}
+function statsLine(st){if(!st.ab)return 'No balls in play yet.';
+  const xb=[st.b1&&st.b1+' 1B',st.b2&&st.b2+' 2B',st.b3&&st.b3+' 3B',st.hr&&st.hr+' HR'].filter(Boolean).join(', ');
+  return `${st.h}-for-${st.ab} · AVG ${st.avg} · SLG ${st.slg}${xb?' · '+xb:''} · ${st.gb} GB, ${st.ld} LD, ${st.fb} FB${st.pu?', '+st.pu+' PU':''}`}
+const SIM_NOTE='Hit and out calls are simulated: each ball is played against a standard 13U defence (80 ft bases, 300 ft fence) from its exit velo, launch angle and direction. They are estimates, not what happened on the field.';
+function callHtml(sw){const o=outcome(sw);return o?`<b class="res res-${o.res}">${esc(RES[o.res])}</b> · ${esc(o.text)}`:''}
+function tvLine(){const se=S.sessions.find(x=>x.id===P.sid);if(!se)return '';const st=sessStats(se.swings||[]);return st.ab?` · ${st.h}-for-${st.ab} today (simulated)`:''}
+function hud(tr,i){const s=tr.sw;const d=tr.dist;
+  if(document.body.classList.contains('tv')){const pl=S.players.find(x=>x.id===P.tvPid);
+    $('parkHud').innerHTML=`<span class="who">${s.demo?'Sample hit · not saved':esc(pl?pl.name:'')+' · Swing '+(i+1)+tvLine()}</span><span class="what">${callHtml(s)}</span><div class="hs">
+     <div><div class="lb">Exit velo</div><div class="big">${esc(fmtV('ev',s.ev))}<small>mph</small></div></div>
+     <div><div class="lb">Launch angle</div><div class="big">${esc(fmtV('la',s.la))}</div></div>
+     <div><div class="lb">Distance${tr.est?' (est.)':''}</div><div class="big">${Math.round(d)}<small>ft</small></div></div>
+</div>`;return}
+  $('parkHud').innerHTML=`<div style="font-weight:600">${callHtml(s)} <span class="lb">(simulated)</span></div><div class="lb">Swing #${i+1} ${tr.est?'· flight and distance estimated':'· distance from your entry, flight path estimated'}</div><div class="hs">
+   <div><div class="lb">Exit velo</div><div class="big">${esc(fmtV('ev',s.ev))}<small>mph</small></div></div>
+   <div><div class="lb">Launch</div><div class="big">${esc(fmtV('la',s.la))}</div></div>
+   <div><div class="lb">Direction</div><div class="big">${esc(fmtV('dir',s.dir))}</div></div>
+   <div><div class="lb">Distance</div><div class="big">${Math.round(d)}<small>ft${tr.est?' est.':''}</small></div></div></div>`}
+function flyList(list,startIdx){P.queue=list.map((s,i)=>({s,i:i+(startIdx||0)}));nextFly()}
+function nextFly(){const q=P.queue.shift();if(!q){P.fly=null;return}const tr=traj(q.s);if(!tr){nextFly();return}
+  P.fly={tr,t0:performance.now(),i:q.i,done:false};P.fdir=null;if(document.body.classList.contains('tv'))setCam('follow');hud(tr,q.i);P.ball.visible=P.shadow.visible=true;kick()}
+function step(now){
+  P.raf=0;if(!P.ready||S.tab!=='park')return;
+  let busy=false;
+  if(P.fly){const f=P.fly,pts=f.tr.pts,last=pts[pts.length-1];const tt=reduce?last.t:(now-f.t0)/1000*1.0;
+    let n=pts.findIndex(p=>p.t>tt);if(n<0)n=pts.length;const pos=P.trailG.attributes.position;const cnt=Math.min(n,1200);
+    for(let i=0;i<cnt;i++)pos.setXYZ(i,pts[i].x,pts[i].y+0.2,pts[i].z);pos.needsUpdate=true;P.trailG.setDrawRange(0,cnt);
+    const p=pts[Math.max(0,cnt-1)];P.ball.position.set(p.x,p.y+0.5,p.z);P.shadow.position.set(p.x,0.7,p.z);
+    if(n>=pts.length){if(!f.done){f.done=true;f.end=now}if(now-f.end>(P.queue.length?700:0)){if(P.queue.length)nextFly();}if(!P.queue.length&&P.cam.mode==='follow'&&document.body.classList.contains('tv')&&now-f.end>2500)setCam('plate')}
+    busy=!f.done||P.queue.length>0||P.cam.mode==='follow'}
+  placeCam();P.r.render(P.sc,P.camera);
+  if(busy||P.cam.mode==='follow')kick();
+}
+function kick(){if(!P.raf&&P.ready)P.raf=requestAnimationFrame(step)}
+
+// fly a swing as soon as it is logged (here or on another device); returns true if it started one
+const DEMOS={line:{ev:80,la:19,dir:-41},gap:{ev:86,la:17,dir:-20},fly:{ev:60,la:32,dir:20},grounder:{ev:71,la:-4,dir:-3},hr:{ev:90,la:28,dir:18}}; // sample hits for previewing TV mode (not saved)
+function autoNew(hits){
+  if(P.seenSid!==P.sid){P.seenSid=P.sid;P.seen=new Set(hits.map(h=>h.id));return false}
+  const nw=hits.filter(h=>!P.seen.has(h.id));nw.forEach(h=>P.seen.add(h.id));
+  if(!nw.length)return false;const h=nw[nw.length-1];P.shown=true;P.want=null;flyList([h],hits.indexOf(h));return true}
+function setTV(on){
+  document.body.classList.toggle('tv',on);sizePark();P.sid=null;P.seenSid=null;P.shown=false;
+  if(on){S.tab='park';setCam('plate');try{document.documentElement.requestFullscreen?.().catch(()=>{})}catch(e){}}
+  else{try{document.fullscreenElement&&document.exitFullscreen?.().catch(()=>{})}catch(e){}}
+  if(location.hash!==(on?'#tv':'')&&(on||location.hash==='#tv'))try{history.replaceState(null,'',on?'#tv':location.pathname+location.search)}catch(e){}
+  render();setTimeout(()=>{sizePark();kick()},50)}
+addEventListener('hashchange',()=>{const on=location.hash==='#tv';if(on!==document.body.classList.contains('tv'))setTV(on)});
+function parkView(){
+  const p=player();const ctl=$('parkCtl');
+  if(!S.loaded){ctl.innerHTML='';return}
+  if(!P.ready&&!P.failed)loadThree();
+  const tv=document.body.classList.contains('tv');
+  if(tv){ // TV: always the newest session of any player, updated live as swings are logged on another device
+    const latest=S.sessions.slice().sort((a,b)=>b.start-a.start)[0];
+    if(latest&&latest.id!==P.sid){P.sid=latest.id;P.shown=false;P.fly=null;P.queue=[]}
+    P.tvPid=latest?.playerId;
+    const hits=latest?latest.swings.filter(w=>num(w.ev)):[];
+    if(P.failed||!P.ready)return;
+    sizePark();setMarks(hits);
+    if(P.demo){const d=P.demo;P.demo=null;P.shown=true;flyList([{id:'demo',demo:true,...d}],hits.length);kick();return}
+    if(!autoNew(hits)&&!P.fly&&!P.shown&&hits.length){P.shown=true;flyList([hits[hits.length-1]],hits.length-1)}
+    if(!hits.length&&!P.fly){const pl=S.players.find(x=>x.id===P.tvPid);$('parkHud').innerHTML=`<span class="who">${pl?esc(pl.name)+' · ':''}Waiting for the first hit</span>`;P.ball.visible=P.shadow.visible=false;P.trailG.setDrawRange(0,0)}
+    kick();return}
+  if(!p){ctl.innerHTML=noPlayer();if(P.ready){sizePark();$('parkHud').innerHTML='<div class="lb">Add a player and log a hit to see it fly</div>';kick()}return}
+  const ss=pSessions().filter(s=>(s.swings||[]).some(w=>num(w.ev)));
+  if(!P.sid||!ss.some(s=>s.id===P.sid))P.sid=ss[0]?.id||null;
+  const sess=ss.find(s=>s.id===P.sid),hits=sess?sess.swings.filter(w=>num(w.ev)):[];
+  ctl.innerHTML=`<div class="card"><div class="row sp"><div class="row"><label for="parkSess" style="color:var(--ink)">Session</label><select id="parkSess" style="width:auto">${ss.map(s=>`<option value="${esc(s.id)}" ${s.id===P.sid?'selected':''}>${esc(fmtD(s.start))} · ${esc(s.kind)} · ${s.swings.length} swings</option>`).join('')||'<option>No hits yet</option>'}</select></div>
+    <div class="row"><button data-demo="line">Preview TV: down the LF line</button><button data-demo="gap">Preview TV: double to left-center</button><button data-demo="fly">Preview TV: 60 mph fly ball to right-center</button><button data-demo="grounder">Preview TV: 71 mph grounder up the middle</button><button data-demo="hr">Preview TV: home run to right-center</button><button id="tvOn">TV mode</button><button class="pri" id="parkAll" ${hits.length?'':'disabled'}>Replay all hits</button></div></div>
+    <div class="seg" style="margin-top:12px">${hits.map((w,i)=>`<button data-flyi="${i}">#${i+1} · ${esc(fmtV('ev',w.ev))} mph</button>`).join('')||'<span class="mut">Log a swing with exit velo in Hitting to see it fly here.</span>'}</div>
+    <p class="note" style="margin:12px 0 0">Ball flight is an estimate: it uses exit velo, launch angle and direction with typical air drag and backspin. When a swing has a distance from Drop N Launch, the landing spot uses that. Park: 80 ft bases, 300 ft fence all the way around. Drag to look around, pinch to zoom.</p></div>`;
+  if(P.failed||!P.ready)return;
+  sizePark();setMarks(hits);
+  if(autoNew(hits)){}
+  else if(P.want==='last'&&hits.length){P.want=null;flyList([hits[hits.length-1]],hits.length-1)}
+  else if(!P.fly&&hits.length&&!P.shown){P.shown=true;flyList([hits[hits.length-1]],hits.length-1)}
+  else if(!hits.length){$('parkHud').innerHTML='<div class="lb">No hits yet</div>';P.ball.visible=P.shadow.visible=false;P.trailG.setDrawRange(0,0)}
+  kick();
+}
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.cam){setCam(b.dataset.cam);return}
+  if(b.id==='tvOn'){setTV(true);return}
+  if(b.dataset.demo){P.demo=DEMOS[b.dataset.demo];setTV(true);return}
+  if(b.id==='tvExit'){setTV(false);return}
+  const sess=S.sessions.find(s=>s.id===P.sid);const hits=sess?sess.swings.filter(w=>num(w.ev)):[];
+  if(b.id==='parkAll'){flyList(hits,0);return}
+  if(b.dataset.flyi!==undefined){const i=+b.dataset.flyi;flyList([hits[i]],i)}});
+addEventListener('keydown',e=>{if(e.key==='Escape'&&document.body.classList.contains('tv'))setTV(false)});
+document.addEventListener('change',e=>{if(e.target.id==='parkSess'){P.sid=e.target.value;P.shown=false;P.fly=null;P.queue=[];parkView()}});
+
+// ---------- data ----------
+// standalone copy (opened from its own web address, e.g. GitHub Pages, so Bluefy can reach the R10): keep data on this device
+function localDb(){const K='swinglab:',subs={};let ls;try{ls=window.localStorage;ls.setItem(K+'t','1')}catch(e){return null}
+  const read=c=>{try{return JSON.parse(ls.getItem(K+c)||'{}')}catch(e){return {}}};
+  const emit=c=>{const o=read(c),q={docs:Object.entries(o).map(([id,v])=>({id,data:()=>JSON.parse(JSON.stringify(v))})),metadata:{fromCache:false}};(subs[c]||[]).forEach(f=>f(q))};
+  const write=(c,f)=>{const o=read(c);f(o);try{ls.setItem(K+c,JSON.stringify(o))}catch(e){throw {code:'quota_exceeded'}}setTimeout(()=>emit(c),0)};
+  return{local:true,doc(path){const [c,id]=path.split('/');return{set:async v=>write(c,o=>{o[id]=v}),delete:async()=>write(c,o=>{delete o[id]})}},
+    collection(c){return{onSnapshot(f){(subs[c]=subs[c]||[]).push(f);setTimeout(()=>emit(c),0);return()=>{}}}}}}
+function start(d){
+  d=d||{};if(location.hash==='#tv'){document.body.classList.add('tv');d.tab='park'}if(d.tab&&VIEWS[d.tab])S.tab=d.tab;if(d.draft)S.draft=d.draft;if(d.act)S.act=d.act;const wantP=d.pid;
+  render();
+  const timer=setTimeout(()=>{if(!S.loaded){S.loaded=true;setStatus('Your saved data can\u2019t be reached yet. Anything you enter may not save.');render()}},10000);
+  (window.claude?window.claude.use('db'):Promise.resolve(localDb())).then(x=>{
+    db=x;if(db&&db.local)setTimeout(()=>{if(!$('status').textContent)setStatus('Standalone copy: everything is saved on this device only.')},800);
+    if(!db){clearTimeout(timer);S.loaded=true;setStatus('Saving is not available in this view, so changes will be lost when you close the page.');render();return}
+    let gotP=false,gotS=false;
+    const done=()=>{if(gotP&&gotS){clearTimeout(timer);if(!S.loaded||/reached/.test($('status').textContent))setStatus('');S.loaded=true;if(!S.pid||!S.players.some(p=>p.id===S.pid))S.pid=(wantP&&S.players.some(p=>p.id===wantP))?wantP:(S.players[0]?.id||null);render()}};
+    const err=()=>{clearTimeout(timer);S.loaded=true;setStatus('Could not load saved data. Try reopening the page.');render()};
+    db.collection('players').onSnapshot(q=>{S.players=q.docs.map(s=>({id:s.id,...s.data()})).sort((a,b)=>String(a.name).localeCompare(String(b.name)));if(!q.metadata.fromCache)gotP=true;done();if(S.loaded&&gotP&&gotS)safeRender()},err);
+    db.collection('sessions').onSnapshot(q=>{S.sessions=q.docs.map(s=>{const v=s.data();return{id:s.id,...v,swings:Array.isArray(v.swings)?v.swings:[],dev:v.dev||{}}});if(!q.metadata.fromCache)gotS=true;done();if(S.loaded&&gotP&&gotS)safeRender()},err);
+  });
+}
+// don't rebuild the view while someone is typing a number
+function safeRender(){const a=document.activeElement;if(a&&a.matches&&a.matches('input,select')&&$('v-'+S.tab).contains(a))return;render()}
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+}
+</script>
+</body>
+</html>
