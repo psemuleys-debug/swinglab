@@ -695,12 +695,9 @@ async function initPark(){
   let r;try{r=new T.WebGLRenderer({canvas:cv,antialias:true})}catch(e){P.failed=true;parkMsg('This device could not start 3D graphics.');return}
   r.setPixelRatio(Math.min(devicePixelRatio||1,HIGH?3:2));r.outputEncoding=T.sRGBEncoding;r.toneMapping=T.ACESFilmicToneMapping;r.toneMappingExposure=0.82;r.shadowMap.enabled=true;r.shadowMap.type=T.PCFSoftShadowMap;
   const ANI=r.capabilities.getMaxAnisotropy();
-  // High graphics: a 1024 px tile (the photo patch mirrored 2x2, same size on the ground) with fine grain added, so turf and dirt stay crisp up close
-  const texCache=new Map();const tile=im=>{if(texCache.has(im))return texCache.get(im);const N=HIGH?1024:256,c=document.createElement('canvas');c.width=c.height=N;const g=c.getContext('2d');
-    if(!HIGH)g.drawImage(im,0,0,256,256);else{const h=N/2;for(let y=0;y<2;y++)for(let x=0;x<2;x++){g.save();g.translate(x?N:0,y?N:0);g.scale(x?-1:1,y?-1:1);g.drawImage(im,0,0,h,h);g.restore()}
-      const d=g.getImageData(0,0,N,N),a=d.data;for(let i=0;i<a.length;i+=4){const n=(Math.random()-0.5)*22;a[i]=Math.max(0,Math.min(255,a[i]+n));a[i+1]=Math.max(0,Math.min(255,a[i+1]+n));a[i+2]=Math.max(0,Math.min(255,a[i+2]+n))}g.putImageData(d,0,0)}
-    texCache.set(im,c);return c};
-  const tex=(im,rx,ry)=>{if(!im)return null;const k=HIGH?0.5:1;const t=new T.CanvasTexture(tile(im));t.wrapS=t.wrapT=T.MirroredRepeatWrapping;t.repeat.set(rx*k,(ry??rx)*k);t.anisotropy=ANI;t.encoding=T.sRGBEncoding;return t};
+  // seamless turf and clay photos: 512 px on Standard, the full 1024 px on High
+  const texCache=new Map();const tile=im=>{if(texCache.has(im))return texCache.get(im);const N=HIGH?1024:512,c=document.createElement('canvas');c.width=c.height=N;c.getContext('2d').drawImage(im,0,0,N,N);texCache.set(im,c);return c};
+  const tex=(im,rx,ry)=>{if(!im)return null;const k=0.7;const t=new T.CanvasTexture(tile(im));t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(rx*k,(ry??rx)*k);t.anisotropy=ANI;t.encoding=T.sRGBEncoding;return t};
   const sc=new T.Scene();sc.background=new T.Color(0x2560c8);sc.fog=new T.Fog(0xb9d6ea,1400,3400);
   const cam=new T.PerspectiveCamera(50,1,1,7000);
   sc.add(new T.HemisphereLight(0xdcecff,0x4b5a3c,0.7));const sun=new T.DirectionalLight(0xfff3df,1.45);sun.position.set(-260,420,160);sun.target.position.set(0,0,-160);sc.add(sun,sun.target);
@@ -710,7 +707,7 @@ async function initPark(){
   const pano=new T.Mesh(new T.CylinderGeometry(3000,3000,1500,64,1,true),new T.MeshBasicMaterial({map:new T.CanvasTexture(paintPanorama()),side:T.BackSide,fog:false}));pano.position.y=500;sc.add(pano);
   // real skyline from the team photo, wrapped behind the outfield (Mt. Baker, Old City Hall, the bay)
   // the photo covers 120 degrees; mirrored strips of its own edges carry the city and bay on past the foul poles
-  const SKY_R=304,PH_HALF=60,EXT=0.4; // right up against the fence, so the city sits right over the wall
+  const SKY_R=304,PH_HALF=48,EXT=0.4; // Whatcom Prep panorama (trees, light poles, city, Mt. Baker, the bay) right up against the fence; it spans about 96 degrees
   const skyImg=new Image();skyImg.onload=()=>{
     const w=skyImg.naturalWidth,h=skyImg.naturalHeight,e=Math.round(w*EXT),W=w+2*e;
     const a=document.createElement('canvas');a.width=W;a.height=h;const ga=a.getContext('2d');
@@ -721,22 +718,22 @@ async function initPark(){
     g.translate(W,0);g.scale(-1,1);g.drawImage(a,0,0);g.setTransform(1,0,0,1,0,0);
     // fade the top and the outer ends into the painted sky
     g.globalCompositeOperation='destination-in';
-    const v=g.createLinearGradient(0,0,0,h);v.addColorStop(0,'rgba(0,0,0,0)');v.addColorStop(.3,'rgba(0,0,0,1)');g.fillStyle=v;g.fillRect(0,0,W,h);
+    const v=g.createLinearGradient(0,0,0,h);v.addColorStop(0,'rgba(0,0,0,0)');v.addColorStop(.16,'rgba(0,0,0,1)');g.fillStyle=v;g.fillRect(0,0,W,h);
     const hz=g.createLinearGradient(0,0,W,0);hz.addColorStop(0,'rgba(0,0,0,0)');hz.addColorStop(.05,'rgba(0,0,0,1)');hz.addColorStop(.95,'rgba(0,0,0,1)');hz.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=hz;g.fillRect(0,0,W,h);
     const half=PH_HALF*(W/w)*Math.PI/180,H=SKY_R*(PH_HALF*2*Math.PI/180)*h/w;
     const m=new T.Mesh(new T.CylinderGeometry(SKY_R,SKY_R,H,96,1,true,Math.PI-half,half*2),new T.MeshBasicMaterial({map:Object.assign(new T.CanvasTexture(c),{encoding:T.sRGBEncoding,anisotropy:ANI}),side:T.BackSide,transparent:true,fog:false,depthWrite:false,toneMapped:false}));
-    m.position.y=H/2-6;m.renderOrder=-1;sc.add(m);kick()};
+    /* the bottom 48 px pad below the photo's base line, which sits 8 ft up (just under the wall top), so no gap shows from high cameras */m.position.y=H/2+8-H*48/h;m.renderOrder=-1;sc.add(m);kick()};
   skyImg.src='skyline.jpg';
   // ground beyond the park
   flat(new T.CircleGeometry(3000,64),0x3b4437,-0.5);
   // foul territory turf
-  flat(new T.CircleGeometry(302,64),gI?0xc4e0a8:0x3c8a36,0,{map:tex(gI,150)});
+  flat(new T.CircleGeometry(302,64),gI?0xffffff:0x3c8a36,0,{map:tex(gI,150)});
   // fair territory: stripes fanning out from home plate, like the photo
   const fs=new T.Shape();fs.moveTo(0,0);for(let i=0;i<=60;i++){const th=(-45+i*1.5)*Math.PI/180,rr=FENCE(th);fs.lineTo(rr*Math.sin(th),rr*Math.cos(th))}fs.lineTo(0,0);
   const st=document.createElement('canvas');st.width=1024;st.height=1024;const sg=st.getContext('2d');
   for(let i=0;i<18;i++){const a0=(-45+i*5)*Math.PI/180,a1=a0+5*Math.PI/180;sg.fillStyle=i%2?'rgba(255,255,220,.06)':'rgba(0,25,0,.32)';sg.beginPath();sg.moveTo(512,1024);sg.lineTo(512+1600*Math.sin(a0),1024-1600*Math.cos(a0));sg.lineTo(512+1600*Math.sin(a1),1024-1600*Math.cos(a1));sg.closePath();sg.fill()}
   const stx=new T.CanvasTexture(st);stx.repeat.set(1/800,1/800);stx.offset.set(0.5,0);
-  flat(new T.ShapeGeometry(fs),gI?0xc4e0a8:0x3a8f34,0.05,{map:tex(gI,1/6)});
+  flat(new T.ShapeGeometry(fs),gI?0xffffff:0x3a8f34,0.05,{map:tex(gI,1/6)});
   // mowing pattern laid over the turf
   const ov=new T.Mesh(new T.ShapeGeometry(fs),new T.MeshBasicMaterial({map:stx,transparent:true,depthWrite:false}));ov.rotation.x=-Math.PI/2;ov.position.y=0.07;sc.add(ov);
   // warning track
@@ -745,7 +742,7 @@ async function initPark(){
   // infield skin, grass diamond, mound, home circle (dark red-brown clay as in the photo)
   const dirt=cI?0xffffff:0x5e2e24,clay=n=>({map:tex(cI,n)});
   flat(new T.CircleGeometry(BASE*0.9,64),dirt,0.12,clay(BASE*1.8/5)).position.z=-MOUND;
-  const ig=flat(new T.PlaneGeometry(BASE-12,BASE-12),gI?0xc4e0a8:0x3f9a36,0.16,{map:tex(gI,(BASE-12)/6)});ig.rotation.z=Math.PI/4;ig.position.z=-BASE/Math.SQRT2;
+  const ig=flat(new T.PlaneGeometry(BASE-12,BASE-12),gI?0xffffff:0x3f9a36,0.16,{map:tex(gI,(BASE-12)/6)});ig.rotation.z=Math.PI/4;ig.position.z=-BASE/Math.SQRT2;
   flat(new T.CircleGeometry(16,40),dirt,0.2,clay(32/5));
   const md=new T.Mesh(new T.CylinderGeometry(9,10,0.9,40),new T.MeshStandardMaterial({color:dirt,roughness:1,...clay(4)}));md.position.set(0,0.45,-MOUND);md.receiveShadow=true;sc.add(md);
   const white=new T.MeshLambertMaterial({color:0xffffff});
@@ -773,13 +770,6 @@ async function initPark(){
   const fg=new T.BufferGeometry();fg.setAttribute('position',new T.Float32BufferAttribute(fp,3));fg.setAttribute('uv',new T.Float32BufferAttribute(fu,2));fg.setIndex(fi);fg.computeVertexNormals();
   const wallM=new T.Mesh(fg,new T.MeshStandardMaterial({map:wtex,side:T.DoubleSide,roughness:.8}));wallM.castShadow=true;sc.add(wallM);
   [[-45,'300'],[-22,'300'],[0,'300'],[22,'300'],[45,'300']].forEach(([a,t])=>{const th=a*Math.PI/180,rr=FENCE(th)-0.6;const sp=textSprite(t,64);sp.scale.multiplyScalar(4);sp.position.set(rr*Math.sin(th),WALL-3.2,-rr*Math.cos(th));sc.add(sp)});
-  // light towers right at the outfield fence
-  const towerMat=new T.MeshStandardMaterial({color:0x8d959c,roughness:.6,metalness:.4}),lampMat=new T.MeshBasicMaterial({color:0xfffdf2});
-  [-38,-13,13,38].forEach(a=>{const th=a*Math.PI/180,rr=FENCE(th)+1.5,tw=new T.Group();
-    const pole=new T.Mesh(new T.CylinderGeometry(0.9,1.5,88,10),towerMat);pole.position.y=44;tw.add(pole);
-    const frame=new T.Mesh(new T.BoxGeometry(17,10,1.2),towerMat);frame.position.y=90;tw.add(frame);
-    for(let q=0;q<2;q++)for(let k=0;k<4;k++){const l=new T.Mesh(new T.CylinderGeometry(1.6,1.6,1.4,12),lampMat);l.rotation.x=Math.PI/2;l.position.set(-6+k*4,87.6+q*4.8,1.2);tw.add(l)}
-    tw.position.set(rr*Math.sin(th),0,-rr*Math.cos(th));tw.lookAt(0,0,0);sc.add(tw)});
   // side fences down both lines, so foul territory ends in a fence too
   [[45,110],[-110,-45]].forEach(([a0,a1])=>{const pp=[],ii=[];for(let k=0;k<=40;k++){const th=(a0+(a1-a0)*k/40)*Math.PI/180,x=300*Math.sin(th),z=-300*Math.cos(th);pp.push(x,0,z,x,8,z);if(k){const q=(k-1)*2;ii.push(q,q+2,q+1,q+1,q+2,q+3)}}
     const gg=new T.BufferGeometry();gg.setAttribute('position',new T.Float32BufferAttribute(pp,3));gg.setIndex(ii);gg.computeVertexNormals();const fm=new T.Mesh(gg,new T.MeshStandardMaterial({color:0x13284a,side:T.DoubleSide,roughness:.8}));fm.castShadow=true;sc.add(fm)});
