@@ -131,13 +131,19 @@ body.tv #parkHud .hs{gap:4vw;margin-top:.2vh}
 body.tv #parkHud .lb{font-size:max(12px,2vh)}
 body.tv #parkHud .big{font-size:max(30px,7.5vh)}
 body.tv #parkHud .big small{font-size:max(13px,2.6vh)}}
-body.tv #tvExit{display:block;position:fixed;top:max(10px,env(safe-area-inset-top));right:max(10px,env(safe-area-inset-right));z-index:6;opacity:.45;background:rgba(8,16,36,.7);color:#fff;border-color:transparent}
+body.tv #tvExit{display:block;position:fixed;top:max(10px,env(safe-area-inset-top));right:max(10px,env(safe-area-inset-right));z-index:6;opacity:.25;background:rgba(8,16,36,.55);color:#fff;border-color:transparent;min-height:34px;font-size:13px;padding:0 10px}
 body.tv #tvExit:hover,body.tv #tvExit:focus-visible{opacity:1}
 #tvNav{display:none}
-body.tv #tvNav{display:flex;align-items:center;gap:6px;position:fixed;top:calc(max(10px,env(safe-area-inset-top)) + 52px);right:max(10px,env(safe-area-inset-right));z-index:6;opacity:.5}
+body.tv #tvNav{display:flex;align-items:center;gap:4px;position:fixed;top:calc(max(10px,env(safe-area-inset-top)) + 50px);right:max(10px,env(safe-area-inset-right));z-index:6;opacity:.25}
 body.tv #tvNav:hover,body.tv #tvNav:focus-within{opacity:1}
-body.tv #tvNav button{background:rgba(8,16,36,.7);color:#fff;border-color:transparent;min-height:40px;padding:0 12px}
-body.tv #tvPos{color:#fff;font-weight:600;font-size:14px;text-shadow:0 1px 3px #000;min-width:4.5em;text-align:center}
+body.tv #tvNav button{background:rgba(8,16,36,.55);color:#fff;border-color:transparent;min-height:34px;min-width:38px;padding:0 8px;font-size:14px}
+#tvTop{display:none}
+body.tv #tvTop{display:block;position:fixed;top:max(1.5vh,env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:6;text-align:center;color:#fff;background:rgba(8,16,36,.72);border-radius:12px;padding:.6vh 2.4vw .8vh;max-width:64vw;pointer-events:none;border-bottom:3px solid #23a796}
+body.tv #tvTop:empty,body.tv #tvTop.off{display:none}
+body.tv #tvTop .nm{font-family:"Barlow Condensed",sans-serif;font-weight:700;font-size:max(20px,4.6vh);line-height:1.05}
+body.tv #tvTop .st{font-family:"Barlow Condensed",sans-serif;font-weight:600;font-size:max(14px,2.8vh);color:#c9d3e8}
+body.tv #tvTop .st b{color:#7fe3d5}
+body.tv #tvTop .st small{font-size:.75em;opacity:.8}
 @media(prefers-reduced-motion:no-preference){.bar .f{transition:width .3s}}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
@@ -166,7 +172,7 @@ body.tv #tvPos{color:#fff;font-weight:600;font-size:14px;text-shadow:0 1px 3px #
     <div id="parkStage"><canvas id="parkCv" aria-label="3D ballpark showing estimated ball flights"></canvas>
       <div id="parkHud"></div>
       <div id="parkMsg" class="hide"></div>
-      <img id="tvLogo" src="logo.png" alt="Whatcom Prep Baseball"><button id="tvExit">Exit TV mode</button><div id="tvNav"><button id="tvPrev" aria-label="Previous hit">◀ Prev</button><span id="tvPos"></span><button id="tvReplay">Replay</button><button id="tvNext" aria-label="Next hit">Next ▶</button></div>
+      <img id="tvLogo" src="logo.png" alt="Whatcom Prep Baseball"><button id="tvExit">Exit TV mode</button><div id="tvTop" aria-live="polite"><div class="nm"></div><div class="st"></div></div><div id="tvNav"><button id="tvPrev" aria-label="Previous hit">◀</button><button id="tvReplay" aria-label="Replay this hit">↻</button><button id="tvNext" aria-label="Next hit">▶</button></div>
       <div class="cams seg"><button data-cam="plate" aria-pressed="true">Home plate</button><button data-cam="stands" aria-pressed="false">Stands</button><button data-cam="high" aria-pressed="false">High view</button><button data-cam="follow" aria-pressed="false">Follow ball</button></div>
     </div>
     <div id="parkCtl"></div>
@@ -650,18 +656,25 @@ function textSprite(t,sz,bg){
   const tx=new THREE.CanvasTexture(c);const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:tx,depthWrite:false}));sp.scale.set(w/c.height,1,1);return sp;
 }
 
+// graphics quality: Standard (smooth on any phone) or High (sharper; for a newer iPad or iPhone driving the TV)
+const HIGH=(()=>{try{return localStorage.getItem('swinglab:q')==='high'}catch(e){return false}})();
 async function initPark(){
   const T=THREE,cv=$('parkCv');
   const img=src=>new Promise(res=>{const i=new Image();i.onload=()=>res(i);i.onerror=()=>res(null);i.src=src});
   const [gI,cI,lI]=await Promise.all([img('grass.jpg'),img('clay.jpg'),img('logo.png')]);
   let r;try{r=new T.WebGLRenderer({canvas:cv,antialias:true})}catch(e){P.failed=true;parkMsg('This device could not start 3D graphics.');return}
-  r.setPixelRatio(Math.min(devicePixelRatio||1,2));r.outputEncoding=T.sRGBEncoding;r.toneMapping=T.ACESFilmicToneMapping;r.toneMappingExposure=0.82;r.shadowMap.enabled=true;r.shadowMap.type=T.PCFSoftShadowMap;
+  r.setPixelRatio(Math.min(devicePixelRatio||1,HIGH?3:2));r.outputEncoding=T.sRGBEncoding;r.toneMapping=T.ACESFilmicToneMapping;r.toneMappingExposure=0.82;r.shadowMap.enabled=true;r.shadowMap.type=T.PCFSoftShadowMap;
   const ANI=r.capabilities.getMaxAnisotropy();
-  const tex=(im,rx,ry)=>{if(!im)return null;const c=document.createElement('canvas');c.width=c.height=256;c.getContext('2d').drawImage(im,0,0,256,256);const t=new T.CanvasTexture(c);t.wrapS=t.wrapT=T.MirroredRepeatWrapping;t.repeat.set(rx,ry??rx);t.anisotropy=ANI;t.encoding=T.sRGBEncoding;return t};
+  // High graphics: a 1024 px tile (the photo patch mirrored 2x2, same size on the ground) with fine grain added, so turf and dirt stay crisp up close
+  const texCache=new Map();const tile=im=>{if(texCache.has(im))return texCache.get(im);const N=HIGH?1024:256,c=document.createElement('canvas');c.width=c.height=N;const g=c.getContext('2d');
+    if(!HIGH)g.drawImage(im,0,0,256,256);else{const h=N/2;for(let y=0;y<2;y++)for(let x=0;x<2;x++){g.save();g.translate(x?N:0,y?N:0);g.scale(x?-1:1,y?-1:1);g.drawImage(im,0,0,h,h);g.restore()}
+      const d=g.getImageData(0,0,N,N),a=d.data;for(let i=0;i<a.length;i+=4){const n=(Math.random()-0.5)*22;a[i]=Math.max(0,Math.min(255,a[i]+n));a[i+1]=Math.max(0,Math.min(255,a[i+1]+n));a[i+2]=Math.max(0,Math.min(255,a[i+2]+n))}g.putImageData(d,0,0)}
+    texCache.set(im,c);return c};
+  const tex=(im,rx,ry)=>{if(!im)return null;const k=HIGH?0.5:1;const t=new T.CanvasTexture(tile(im));t.wrapS=t.wrapT=T.MirroredRepeatWrapping;t.repeat.set(rx*k,(ry??rx)*k);t.anisotropy=ANI;t.encoding=T.sRGBEncoding;return t};
   const sc=new T.Scene();sc.background=new T.Color(0x2560c8);sc.fog=new T.Fog(0xb9d6ea,1400,3400);
   const cam=new T.PerspectiveCamera(50,1,1,7000);
   sc.add(new T.HemisphereLight(0xdcecff,0x4b5a3c,0.7));const sun=new T.DirectionalLight(0xfff3df,1.45);sun.position.set(-260,420,160);sun.target.position.set(0,0,-160);sc.add(sun,sun.target);
-  sun.castShadow=true;Object.assign(sun.shadow.camera,{left:-420,right:420,top:420,bottom:-420,near:20,far:1400});sun.shadow.mapSize.set(2048,2048);sun.shadow.bias=-0.0006;
+  sun.castShadow=true;Object.assign(sun.shadow.camera,{left:-420,right:420,top:420,bottom:-420,near:20,far:1400});sun.shadow.mapSize.set(HIGH?4096:2048,HIGH?4096:2048);sun.shadow.bias=-0.0006;
   const flat=(geo,color,y,opts)=>{const m=new T.Mesh(geo,new T.MeshStandardMaterial(Object.assign({color,roughness:.95,metalness:0},opts||{})));m.rotation.x=-Math.PI/2;m.position.y=y;m.receiveShadow=true;sc.add(m);return m};
   // painted panorama (far sides and behind home)
   const pano=new T.Mesh(new T.CylinderGeometry(3000,3000,1500,64,1,true),new T.MeshBasicMaterial({map:new T.CanvasTexture(paintPanorama()),side:T.BackSide,fog:false}));pano.position.y=500;sc.add(pano);
@@ -839,7 +852,7 @@ function callHtml(sw){const o=outcome(sw);return o?`<b class="res res-${o.res}">
 function tvLine(){const se=S.sessions.find(x=>x.id===P.sid);if(!se)return '';const st=sessStats(se.swings||[]);return st.ab?` · ${st.h}-for-${st.ab} today (simulated)`:''}
 function hud(tr,i){const s=tr.sw;const d=tr.dist;
   if(document.body.classList.contains('tv')){const pl=S.players.find(x=>x.id===P.tvPid);
-    $('parkHud').innerHTML=`<span class="who">${s.demo?'Sample hit · not saved':esc(pl?pl.name:'')+' · Swing '+(i+1)+tvLine()}</span><span class="what">${callHtml(s)}</span><div class="hs">
+    $('parkHud').innerHTML=`${s.demo?'<span class="who">Sample hit · not saved</span>':''}<span class="what">${callHtml(s)}</span><div class="hs">
      <div><div class="lb">Exit velo</div><div class="big">${esc(fmtV('ev',s.ev))}<small>mph</small></div></div>
      <div><div class="lb">Launch angle</div><div class="big">${esc(fmtV('la',s.la))}</div></div>
      <div><div class="lb">Distance${tr.est?' (est.)':''}</div><div class="big">${Math.round(d)}<small>ft</small></div></div>
@@ -873,7 +886,7 @@ function autoNew(hits){
   const nw=hits.filter(h=>!P.seen.has(h.id));nw.forEach(h=>P.seen.add(h.id));
   if(!nw.length)return false;const h=nw[nw.length-1];P.shown=true;P.want=null;flyList([h],hits.indexOf(h));return true}
 function setTV(on){
-  document.body.classList.toggle('tv',on);sizePark();P.sid=null;P.seenSid=null;P.shown=false;
+  document.body.classList.toggle('tv',on);sizePark();tvPos();P.sid=null;P.seenSid=null;P.shown=false;
   if(on){S.tab='park';setCam('plate');try{document.documentElement.requestFullscreen?.().catch(()=>{})}catch(e){}}
   else{try{document.fullscreenElement&&document.exitFullscreen?.().catch(()=>{})}catch(e){}}
   if(location.hash!==(on?'#tv':'')&&(on||location.hash==='#tv'))try{history.replaceState(null,'',on?'#tv':location.pathname+location.search)}catch(e){}
@@ -894,13 +907,14 @@ function parkView(){
     if(P.demo){const d=P.demo;P.demo=null;P.shown=true;flyList([{id:'demo',demo:true,...d}],hits.length);kick();return}
     if(!autoNew(hits)&&!P.fly&&!P.shown&&hits.length){P.shown=true;flyList([hits[hits.length-1]],hits.length-1)}
     if(!hits.length&&!P.fly){const pl=S.players.find(x=>x.id===P.tvPid);$('parkHud').innerHTML=`<span class="who">${pl?esc(pl.name)+' · ':''}Waiting for the first hit</span>`;P.ball.visible=P.shadow.visible=false;P.trailG.setDrawRange(0,0)}
-    kick();return}
+    tvPos();kick();return}
   if(!p){ctl.innerHTML=noPlayer();if(P.ready){sizePark();$('parkHud').innerHTML='<div class="lb">Add a player and log a hit to see it fly</div>';kick()}return}
   const ss=pSessions().filter(s=>(s.swings||[]).some(w=>num(w.ev)));
   if(!P.sid||!ss.some(s=>s.id===P.sid))P.sid=ss[0]?.id||null;
   const sess=ss.find(s=>s.id===P.sid),hits=sess?sess.swings.filter(w=>num(w.ev)):[];
   ctl.innerHTML=`<div class="card"><div class="row sp"><div class="row"><label for="parkSess" style="color:var(--ink)">Session</label><select id="parkSess" style="width:auto">${ss.map(s=>`<option value="${esc(s.id)}" ${s.id===P.sid?'selected':''}>${esc(fmtD(s.start))} · ${esc(s.kind)} · ${s.swings.length} swings</option>`).join('')||'<option>No hits yet</option>'}</select></div>
     <div class="row"><button data-demo="line">Preview TV: down the LF line</button><button data-demo="gap">Preview TV: double to left-center</button><button data-demo="fly">Preview TV: 60 mph fly ball to right-center</button><button data-demo="grounder">Preview TV: 71 mph grounder up the middle</button><button data-demo="hr">Preview TV: home run to right-center</button><button id="tvOn">TV mode</button><button class="pri" id="parkAll" ${hits.length?'':'disabled'}>Replay all hits</button></div></div>
+    <div class="row" style="margin-top:12px"><span class="small mut">Graphics</span><div class="seg"><button data-q="std" aria-pressed="${!HIGH}">Standard</button><button data-q="high" aria-pressed="${HIGH}">High</button></div><span class="small mut">High is sharper but needs a newer iPad or iPhone. Changing it reloads the field.</span></div>
     <div class="seg" style="margin-top:12px">${hits.map((w,i)=>`<button data-flyi="${i}">#${i+1} · ${esc(fmtV('ev',w.ev))} mph</button>`).join('')||'<span class="mut">Log a swing with exit velo in Hitting to see it fly here.</span>'}</div>
     <p class="note" style="margin:12px 0 0">Ball flight is an estimate: it uses exit velo, launch angle and direction with typical air drag and backspin. When a swing has a distance from Drop N Launch, the landing spot uses that. Park: 80 ft bases, 300 ft fence all the way around. Drag to look around, pinch to zoom.</p></div>`;
   if(P.failed||!P.ready)return;
@@ -913,6 +927,7 @@ function parkView(){
 }
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
   if(b.dataset.cam){setCam(b.dataset.cam);return}
+  if(b.dataset.q){const hi=b.dataset.q==='high';if(hi===HIGH)return;try{localStorage.setItem('swinglab:q',hi?'high':'std');sessionStorage.setItem('swinglab:tab','park')}catch(x){}location.reload();return}
   if(b.id==='tvOn'){setTV(true);return}
   if(b.dataset.demo){P.demo=DEMOS[b.dataset.demo];setTV(true);return}
   if(b.id==='tvExit'){setTV(false);return}
@@ -923,7 +938,12 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
 addEventListener('keydown',e=>{if(!document.body.classList.contains('tv'))return;if(e.key==='Escape')setTV(false);else if(e.key==='ArrowLeft'||e.key==='ArrowRight'||e.key===' '){e.preventDefault();const sess=S.sessions.find(s=>s.id===P.sid);tvStep(sess?sess.swings.filter(w=>num(w.ev)):[],e.key==='ArrowLeft'?-1:e.key==='ArrowRight'?1:0)}});
 // TV: step back and forth through this session's hits, or replay the one on screen
 function tvStep(hits,d){if(!hits.length)return;const cur=P.cur==null||P.cur>=hits.length?hits.length-1:P.cur;const i=Math.max(0,Math.min(hits.length-1,cur+d));P.shown=true;flyList([hits[i]],i)}
-function tvPos(){const el=$('tvPos');if(!el)return;const sess=S.sessions.find(s=>s.id===P.sid),n=sess?sess.swings.filter(w=>num(w.ev)).length:0;el.textContent=n&&P.cur!=null?`Hit ${P.cur+1} of ${n}`:''}
+// TV banner: player name and this session's simulated hitting line
+function tvPos(){const el=$('tvTop');if(!el)return;const sess=S.sessions.find(s=>s.id===P.sid);if(!sess||!document.body.classList.contains('tv')){el.classList.add('off');return}
+  const pl=S.players.find(x=>x.id===sess.playerId),hits=sess.swings.filter(w=>num(w.ev)),st=sessStats(sess.swings||[]);
+  const xb=[st.b2&&st.b2+' 2B',st.b3&&st.b3+' 3B',st.hr&&st.hr+' HR'].filter(Boolean).join(', ');
+  el.classList.remove('off');el.querySelector('.nm').textContent=pl?pl.name:'';
+  el.querySelector('.st').innerHTML=st.ab?`<b>${st.h}-for-${st.ab}</b> · AVG ${esc(st.avg)} · SLG ${esc(st.slg)}${xb?' · '+esc(xb):''}${hits.length&&P.cur!=null?' · Hit '+(P.cur+1)+' of '+hits.length:''} <small>(sim)</small>`:'No hits yet this session'}
 document.addEventListener('change',e=>{if(e.target.id==='parkSess'){P.sid=e.target.value;P.shown=false;P.fly=null;P.queue=[];parkView()}});
 
 // ---------- data ----------
@@ -935,7 +955,7 @@ function localDb(){const K='swinglab:',subs={};let ls;try{ls=window.localStorage
   return{local:true,doc(path){const [c,id]=path.split('/');return{set:async v=>write(c,o=>{o[id]=v}),delete:async()=>write(c,o=>{delete o[id]})}},
     collection(c){return{onSnapshot(f){(subs[c]=subs[c]||[]).push(f);setTimeout(()=>emit(c),0);return()=>{}}}}}}
 function start(d){
-  d=d||{};if(location.hash==='#tv'){document.body.classList.add('tv');d.tab='park'}if(d.tab&&VIEWS[d.tab])S.tab=d.tab;if(d.draft)S.draft=d.draft;if(d.act)S.act=d.act;const wantP=d.pid;
+  d=d||{};try{const t=sessionStorage.getItem('swinglab:tab');if(t){sessionStorage.removeItem('swinglab:tab');d.tab=t}}catch(x){}if(location.hash==='#tv'){document.body.classList.add('tv');d.tab='park'}if(d.tab&&VIEWS[d.tab])S.tab=d.tab;if(d.draft)S.draft=d.draft;if(d.act)S.act=d.act;const wantP=d.pid;
   render();
   const timer=setTimeout(()=>{if(!S.loaded){S.loaded=true;setStatus('Your saved data can\u2019t be reached yet. Anything you enter may not save.');render()}},10000);
   (window.claude?window.claude.use('db'):Promise.resolve(localDb())).then(x=>{
