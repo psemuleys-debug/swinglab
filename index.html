@@ -391,6 +391,7 @@ function vPlayers(){
     <form id="pForm" class="list">
      <label>Name<input id="pf-name" required value="${esc(f.name)}" autocomplete="off"></label>
      <div class="grid" style="grid-template-columns:repeat(2,minmax(0,1fr));gap:12px">
+      <label>Number<input id="pf-num" inputmode="numeric" value="${esc(f.num)}"></label>
       <label>Age<input id="pf-age" inputmode="numeric" value="${esc(f.age)}"></label>
       <label>Team<input id="pf-team" value="${esc(f.team)}" autocomplete="off"></label>
       <label>Position<select id="pf-pos"><option value=""></option>${POS.map(x=>`<option ${f.pos===x?'selected':''}>${x}</option>`).join('')}</select></label>
@@ -402,9 +403,31 @@ function vPlayers(){
      <div class="row"><button class="pri" type="submit">${e?'Save changes':'Add player'}</button>${e?'<button type="button" class="ghost" id="pCancel">Cancel</button>':''}</div>
     </form></div>
    <div class="card"><h2 style="margin-bottom:12px">Players</h2><div class="list">
-    ${S.players.length?S.players.map(p=>{const n=S.sessions.filter(s=>s.playerId===p.id).length;return `<div class="sw"><span class="v"><b>${esc(p.name)}</b><span class="mut small">${[p.age&&('Age '+p.age),p.team,p.pos].filter(Boolean).map(esc).join(' · ')} · ${n} session${n===1?'':'s'}</span></span><span class="row"><button data-pick="${esc(p.id)}">${p.id===S.pid?'Selected':'Select'}</button><button class="ghost" data-editp="${esc(p.id)}">Edit</button><button class="ghost danger" data-delp="${esc(p.id)}">${S.arm==='p'+p.id?'Tap to delete':'Delete'}</button></span></div>`}).join(''):'<p class="mut" style="margin:0">No players yet.</p>'}
-   </div><p class="note">Blast uses bat length and weight for its calculations, so keep the bat here in step with the Blast app.</p></div></div>`;
+    ${S.players.length?S.players.map(p=>{const n=S.sessions.filter(s=>s.playerId===p.id).length;return `<div class="sw"><span class="v"><b>${p.num?'#'+esc(p.num)+' ':''}${esc(p.name)}</b><span class="mut small">${[p.age&&('Age '+p.age),p.team,p.pos].filter(Boolean).map(esc).join(' · ')} · ${n} session${n===1?'':'s'}</span></span><span class="row"><button data-pick="${esc(p.id)}">${p.id===S.pid?'Selected':'Select'}</button><button class="ghost" data-editp="${esc(p.id)}">Edit</button><button class="ghost danger" data-delp="${esc(p.id)}">${S.arm==='p'+p.id?'Tap to delete':'Delete'}</button></span></div>`}).join(''):'<p class="mut" style="margin:0">No players yet.</p>'}
+   </div><p class="note">Blast uses bat length and weight for its calculations, so keep the bat here in step with the Blast app.</p></div></div>${rosterCard()}`;
 }
+// ---------- paste a roster (from GameChanger, TeamSnap, a spreadsheet or a text) ----------
+function parseRoster(text){
+  const out=[];let pend=null;
+  const lines=String(text||'').split(/\r?\n|\t(?=\s*\d+\s*$)/).map(l=>l.replace(/[•·*\u2022]/g,' ').replace(/\s+/g,' ').trim()).filter(Boolean);
+  for(const l0 of lines){let l=l0.replace(/\s*,\s*(?=\d)/g,' ');
+    if(/^#?\d{1,3}$/.test(l)){const n=l.replace('#','');if(pend&&!pend.num)pend.num=n;else pend={name:null,num:n};continue}
+    const m=l.match(/(?:^|\s)#?(\d{1,3})(?=\s|$)/);let num=m?m[1]:'';let name=(m?l.replace(m[0],' '):l).replace(/[|;]/g,' ').replace(/\s+/g,' ').trim();
+    if(/^[A-Za-z'’.-]+,\s*[A-Za-z]/.test(name))name=name.replace(/^([^,]+),\s*(.+)$/,'$2 $1');
+    name=name.replace(/[^\p{L}\s'’.,-]/gu,' ').replace(/\s+/g,' ').trim().replace(/\b(R|L|S)$/,'').replace(/[\s,-]+$/,'').trim();
+    if(!/[A-Za-z]/.test(name)||/^(other players|add player|players|roster|coaches?|staff)\b/i.test(name))continue;
+    if(pend&&pend.name===null){num=num||pend.num;pend=null}
+    const p={name,num};out.push(p);pend=num?null:p}
+  const seen=new Set();return out.filter(p=>{const k=p.name.toLowerCase();if(seen.has(k))return false;seen.add(k);return true})}
+function rosterCard(){const R=S.roster||{text:'',team:'',list:null};
+  const have=new Set(S.players.map(p=>String(p.name).toLowerCase()));
+  const prev=R.list?(R.list.length?`<div class="list" style="margin-top:10px">${R.list.map(p=>`<div class="sw"><span class="v"><b>${p.num?'#'+esc(p.num)+' ':''}${esc(p.name)}</b></span>${have.has(p.name.toLowerCase())?'<span class="small mut">already in the app, skipped</span>':'<span class="small" style="color:var(--teal-t)">new</span>'}</div>`).join('')}</div>
+    <div class="row" style="margin-top:10px"><button class="pri" id="rAdd">Add ${R.list.filter(p=>!have.has(p.name.toLowerCase())).length} players</button><button class="ghost" id="rClear">Start over</button></div>`:'<p class="note">No names found. Put one player per line.</p>'):'';
+  return `<div class="card" style="margin-top:16px"><h2 style="margin-bottom:6px">Paste a roster</h2>
+   <p class="small mut" style="margin:0 0 10px">Copy your roster from GameChanger, TeamSnap, a spreadsheet or a text and paste it here, one player per line. Jersey numbers are picked up wherever they appear ("12 Jake Smith", "Smith, Jake 12", or the number on its own line).</p>
+   <label>Team<input id="rTeam" value="${esc(R.team)}" placeholder="e.g. Whatcom Prep 13U" autocomplete="off"></label>
+   <label style="margin-top:10px">Roster<textarea id="rText" rows="7" style="width:100%;border-radius:10px;border:1px solid var(--line);background:var(--bg);padding:10px;font:inherit;color:var(--ink)" placeholder="2 Jake Smith&#10;12 Sam Lee">${esc(R.text)}</textarea></label>
+   <div class="row" style="margin-top:10px"><button id="rPrev">Preview</button></div>${prev}</div>`}
 
 function vDevices(){
   const info={
@@ -526,7 +549,8 @@ const VIEWS={dash:vDash,hit:vHit,park:()=>'',swing:vSwing,hist:vHist,players:vPl
 
 function render(){
   const sel=$('pSel');
-  sel.innerHTML=S.players.length?S.players.map(p=>`<option value="${esc(p.id)}" ${p.id===S.pid?'selected':''}>${esc(p.name)}</option>`).join(''):'<option value="">No players yet</option>';
+  const opt=p=>`<option value="${esc(p.id)}" ${p.id===S.pid?'selected':''}>${p.num?'#'+esc(p.num)+' ':''}${esc(p.name)}</option>`,teams=[...new Set(S.players.map(p=>p.team||''))].sort();
+  sel.innerHTML=!S.players.length?'<option value="">No players yet</option>':teams.length>1?teams.map(t=>`<optgroup label="${esc(t||'No team')}">${S.players.filter(p=>(p.team||'')===t).map(opt).join('')}</optgroup>`).join(''):S.players.map(opt).join('');
   document.querySelectorAll('#nav button').forEach(b=>b.setAttribute('aria-current',b.dataset.t===S.tab?'page':'false'));
   for(const k in VIEWS){const el=$('v-'+k);el.classList.toggle('hide',k!==S.tab)}
   const el=$('v-'+S.tab);
@@ -569,6 +593,11 @@ document.addEventListener('click',e=>{
     const s={id:uid(),playerId:S.pid,start:Date.now(),end:null,kind:S.newS.kind,dev:{...S.newS.dev},src,swings:[]};
     S.sessions.push(s);S.act=s.id;setStatus('');render();save('sessions/'+s.id,strip(s));return}
   if(b.id==='logS'){logSwing();return}
+  if(b.id==='rPrev'){S.roster={text:$('rText').value,team:$('rTeam').value.trim(),list:parseRoster($('rText').value)};render();return}
+  if(b.id==='rClear'){S.roster=null;render();return}
+  if(b.id==='rAdd'){const R=S.roster;if(!R||!R.list)return;const have=new Set(S.players.map(p=>String(p.name).toLowerCase()));const add=R.list.filter(p=>!have.has(p.name.toLowerCase()));
+    add.forEach(x=>{const id=uid(),p={name:x.name,num:x.num||'',age:'',team:R.team||'',pos:'',bats:'',ht:'',wt:'',bat:''};S.players.push({id,...p});save('players/'+id,p)});
+    S.players.sort((a,b)=>String(a.name).localeCompare(String(b.name)));if(!S.pid&&S.players[0])S.pid=S.players[0].id;S.roster=null;setStatus(`Added ${add.length} player${add.length===1?'':'s'}${R.team?' to '+R.team:''}.`);render();return}
   if(b.id==='r10btn'){r10Connect();return}
   if(b.id==='r10pause'){R10.pause=!R10.pause;b.setAttribute('aria-pressed',R10.pause);b.textContent=R10.pause?'Resume saving hits':'Pause saving hits';r10Log(R10.pause?'saving paused':'saving resumed');r10Set(R10.state,R10.pause?'Paused: shots are not being saved':'Saving hits again');return}
   if(b.id==='r10cal'){if(!R10.dev||!R10.hs){r10Set(R10.state,'Connect the R10 first.');return}r10Set('busy','Calibrating: keep the R10 still on level ground…');r10Proto(PB.cal,'tilt calibration').then(()=>r10Proto(PB.status,'status')).then(st=>{const s=st&&pbSub(st,38),sr=s&&pbSub(s,2),t=sr&&pbSub(sr,1),v=t?(pbF(t,1)||0):null;r10Set('on',v===2?'Ready: hit away':'R10 is '+(STATES[v]||'busy')+'. If it still says tilted, level it and calibrate again.')});return}
@@ -594,7 +623,7 @@ document.addEventListener('submit',e=>{
   if(e.target.id!=='pForm')return;e.preventDefault();
   const g=k=>$('pf-'+k).value.trim();
   const name=g('name');if(!name){setStatus('Enter a name.');return}
-  const p={name,age:g('age'),team:g('team'),pos:g('pos'),bats:g('bats'),ht:g('ht'),wt:g('wt'),bat:g('bat')};
+  const p={name,num:g('num'),age:g('age'),team:g('team'),pos:g('pos'),bats:g('bats'),ht:g('ht'),wt:g('wt'),bat:g('bat')};
   const id=S.editP||uid();
   const i=S.players.findIndex(x=>x.id===id);
   if(i>=0)S.players[i]={id,...p};else{S.players.push({id,...p});S.pid=id}
