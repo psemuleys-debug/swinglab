@@ -410,7 +410,7 @@ function vDevices(){
 // Protocol from the community-decoded open-source gsp-r10-adapter (MIT licence). Garmin publishes no SDK, so this may break with firmware updates.
 const R10U={iface:'6a4e2800-667b-11e3-949a-0800200c9a66',notify:'6a4e2812-667b-11e3-949a-0800200c9a66',write:'6a4e2822-667b-11e3-949a-0800200c9a66',
   meas:'6a4e3400-667b-11e3-949a-0800200c9a66',measC:['6a4e3401-667b-11e3-949a-0800200c9a66','6a4e3402-667b-11e3-949a-0800200c9a66','6a4e3403-667b-11e3-949a-0800200c9a66']};
-const R10={state:'off',msg:'',log:[],dev:null,wr:null,hdr:0,hs:null,buf:[],cnt:0,wait:null,q:Promise.resolve(),shots:new Set(),last:null};
+const R10={pause:false,minEv:25,state:'off',msg:'',log:[],dev:null,wr:null,hdr:0,hs:null,buf:[],cnt:0,wait:null,q:Promise.resolve(),shots:new Set(),last:null};
 const hx=a=>Array.from(a,b=>b.toString(16).padStart(2,'0')).join('');
 const unhx=s=>Uint8Array.from(s.match(/../g)||[],h=>parseInt(h,16));
 function r10Log(t){const d=new Date();R10.log.push(d.toTimeString().slice(0,8)+' '+t);if(R10.log.length>400)R10.log.splice(0,R10.log.length-400);const el=$('r10log');if(el){el.textContent=R10.log.join('\n');el.scrollTop=el.scrollHeight}}
@@ -428,8 +428,8 @@ function pbRead(b){const o={};let i=0;const vi=()=>{let r=0,s=0,x;do{x=b[i++];r+
 const pbF=(o,f)=>o&&o[f]?o[f][0]:undefined;
 const pbSub=(o,f)=>{const v=pbF(o,f);return v instanceof Uint8Array||Array.isArray(v)?pbRead(Uint8Array.from(v)):null};
 const pbFloat=(o,f)=>{const v=pbF(o,f);if(!v||v.length!==4)return null;return new DataView(Uint8Array.from(v).buffer).getFloat32(0,true)};
-const PB={wake:'b202021a00',status:'b202020a00',subscribe:'f201060a040a020808'};
-const STATES=['standby','interference test','ready','recording','processing','error'];
+const PB={cal:'b202023a00',wake:'b202021a00',status:'b202020a00',subscribe:'f201060a040a020808'};
+const STATES=['standby','interference test','ready','recording','processing','reporting a problem'];
 
 function r10Bytes(arr){const out=Uint8Array.from([R10.hdr,...arr]);R10.q=R10.q.then(()=>R10.wr.writeValueWithResponse?R10.wr.writeValueWithResponse(out):R10.wr.writeValue(out)).catch(e=>r10Log('write error: '+e.message));return R10.q}
 function r10Msg(bytes){const len=le16(2+bytes.length+2),body=[...len,...bytes],fr=[...body,...crc16(body)];let enc=[0,...cobsEnc(fr),0];r10Log('<- '+hx(bytes));while(enc.length){r10Bytes(enc.slice(0,19));enc=enc.slice(19)}}
@@ -452,10 +452,18 @@ function r10Frame(fr){const body=fr.slice(0,-2),c=crc16(body);if(c[0]!==fr[fr.le
 
 function r10Event(pb){const ev=pbSub(pb,30),nt=ev&&pbSub(ev,3),det=nt&&pbSub(nt,1001);if(!det){r10Log('event (not a launch monitor alert)');return}
   const st=pbSub(det,1);if(st){const s=pbF(st,1)||0;r10Log('state: '+(STATES[s]||s));r10Set('on',s===2?'Ready: hit away':'R10 is '+(STATES[s]||'busy'));if(s===0){r10Log('asleep, sending wake-up');r10Proto(PB.wake,'wake-up')}}
-  const er=pbSub(det,3);if(er){const codes=['unknown','overheating','radar saturation','tilted'];r10Log('R10 warning: '+(codes[pbF(er,1)||0]||pbF(er,1)))}
+  const er=pbSub(det,3);if(er){const codes=['unknown','overheating','radar saturation','tilted'],code=pbF(er,1)||0,tl=pbSub(er,3),roll=tl?pbFloat(tl,1):null,pitch=tl?pbFloat(tl,2):null,tt=roll!=null||pitch!=null?` (roll ${roll==null?'–':roll.toFixed(1)}°, pitch ${pitch==null?'–':pitch.toFixed(1)}°)`:'';
+    r10Log('R10 warning: '+(codes[code]||code)+tt);
+    if(code===3)r10Set('on','The R10 says it is tilted'+tt+'. Set it on flat, level ground facing the hitter, then tap Calibrate tilt.');
+    else if(code===1)r10Set('on','The R10 is overheating. Let it cool down in the shade.');
+    else if(code===2)r10Set('on','Radar saturation: move the R10 away from metal, fences or other radar devices.')}
+  const cs=pbSub(det,4);if(cs){const st2=['unknown','in bounds','recalibration suggested','recalibration required'][pbF(cs,1)||0],rs=['success','error','unit moving'][pbF(cs,2)||0];r10Log('tilt calibration: '+st2+', '+rs)}
   const mt=pbSub(det,2);if(mt){const id=pbF(mt,1)||0,b=pbSub(mt,3),cl=pbSub(mt,4);if(R10.shots.has(id)){r10Log('duplicate shot '+id);return}R10.shots.add(id);
     const sp=b?pbFloat(b,3):null,la=b?pbFloat(b,1):null,dir=b?pbFloat(b,2):null,ch=cl?pbFloat(cl,1):null;
-    r10Log(`SHOT ${id}: ball speed ${sp==null?'-':sp.toFixed(2)+' m/s'}, launch ${la==null?'-':la.toFixed(1)}°, direction ${dir==null?'-':dir.toFixed(1)}°, club speed ${ch==null?'-':ch.toFixed(2)+' m/s'}`);
+    r10Log(`SHOT ${id}: ball speed ${sp==null?'-':(sp*2.23694).toFixed(1)+' mph'}, launch ${la==null?'-':la.toFixed(1)}°, direction ${dir==null?'-':dir.toFixed(1)}°, club speed ${ch==null?'-':ch.toFixed(2)+' m/s'}`);
+    const mph=sp==null?null:sp*2.23694;
+    if(R10.pause){r10Log('logging paused, shot ignored');r10Set('on','Paused: shots are not being saved');return}
+    if(mph==null||mph<R10.minEv){r10Log(`ignored: under ${R10.minEv} mph, probably movement near the R10, not a batted ball`);return}
     if(sp!=null)r10Shot({ev:Math.round(sp*2.23694*10)/10,la:la==null?null:Math.round(la*10)/10,dir:dir==null?null:Math.round(dir*10)/10})}}
 
 async function r10Shot(x){R10.last=x;
@@ -489,6 +497,7 @@ async function r10Connect(all){
     r10Set('busy','Waking the R10…');await r10Proto(PB.wake,'wake-up');
     const st=await r10Proto(PB.status,'status');const s=st&&pbSub(st,38),sr=s&&pbSub(s,2),stt=sr&&pbSub(sr,1);const sv2=stt?(pbF(stt,1)||0):null;if(sv2!=null)r10Log('state: '+(STATES[sv2]||sv2));
     const sub=await r10Proto(PB.subscribe,'subscribe to shots');
+    await r10Proto(PB.cal,'tilt calibration');
     r10Set('on',sub?'Connected. '+(sv2===2?'Ready: hit away':'Waiting for the R10 to be ready'):'Connected, but the R10 did not confirm shot updates. Try a swing and check the log.')}
   catch(e){r10Log(e.name+': '+e.message);r10Set('err','Connection failed: '+e.message);try{dev.gatt.disconnect()}catch(x){}}}
 
@@ -496,8 +505,8 @@ function r10StatusHtml(){const c={on:'#168a7c',busy:'#b07a00',err:'var(--blast)'
   const t={on:'Connected',busy:'Working',err:'Not connected',off:'Not connected'}[R10.state];
   return `<b style="color:${c}">${t}</b>${R10.msg?' · '+esc(R10.msg):''}`}
 function r10Card(){return `<div class="card dev" style="grid-column:1/-1"><div class="row sp"><h3>Live R10 link <span class="tag t-calc">beta</span></h3>${tag('r10')}</div>
-  <p class="small mut">Connects straight to the Garmin R10 over Bluetooth and logs each hit's exit velo, launch angle and direction automatically (tagged R10). Needs the Bluefy browser on iPhone or iPad; Safari can't use Bluetooth. Uses a community-decoded protocol, not an official Garmin one.</p>
-  <div class="row"><button class="pri" id="r10btn">${R10.dev?'Disconnect':'Connect R10'}</button><span id="r10st">${r10StatusHtml()}</span></div>
+  <p class="small mut">Connects straight to the Garmin R10 over Bluetooth and logs each hit's exit velo, launch angle and direction automatically (tagged R10). Needs the Bluefy browser on iPhone or iPad; Safari can't use Bluetooth. Readings under 25 mph are ignored, since the radar can pick up people or things moving nearby. Pause saving whenever the R10 is on but no one is hitting. Uses a community-decoded protocol, not an official Garmin one.</p>
+  <div class="row"><button class="pri" id="r10btn">${R10.dev?'Disconnect':'Connect R10'}</button><button id="r10cal">Calibrate tilt</button><button id="r10pause" aria-pressed="${R10.pause}">${R10.pause?'Resume saving hits':'Pause saving hits'}</button><span id="r10st">${r10StatusHtml()}</span></div>
   <details style="margin-top:10px"><summary class="small">Debug log (for troubleshooting)</summary><pre id="r10log" style="max-height:260px;overflow:auto;font-size:12px;background:var(--bg);padding:8px;border-radius:8px;white-space:pre-wrap;user-select:text">${esc(R10.log.join('\n'))}</pre></details></div>`}
 
 const VIEWS={dash:vDash,hit:vHit,park:()=>'',swing:vSwing,hist:vHist,players:vPlayers,devices:vDevices};
@@ -547,6 +556,8 @@ document.addEventListener('click',e=>{
     S.sessions.push(s);S.act=s.id;setStatus('');render();save('sessions/'+s.id,strip(s));return}
   if(b.id==='logS'){logSwing();return}
   if(b.id==='r10btn'){r10Connect();return}
+  if(b.id==='r10pause'){R10.pause=!R10.pause;b.setAttribute('aria-pressed',R10.pause);b.textContent=R10.pause?'Resume saving hits':'Pause saving hits';r10Log(R10.pause?'saving paused':'saving resumed');r10Set(R10.state,R10.pause?'Paused: shots are not being saved':'Saving hits again');return}
+  if(b.id==='r10cal'){if(!R10.dev||!R10.hs){r10Set(R10.state,'Connect the R10 first.');return}r10Set('busy','Calibrating: keep the R10 still on level ground…');r10Proto(PB.cal,'tilt calibration').then(()=>r10Proto(PB.status,'status')).then(st=>{const s=st&&pbSub(st,38),sr=s&&pbSub(s,2),t=sr&&pbSub(sr,1),v=t?(pbF(t,1)||0):null;r10Set('on',v===2?'Ready: hit away':'R10 is '+(STATES[v]||'busy')+'. If it still says tilted, level it and calibrate again.')});return}
   if(b.id==='r10all'){r10Connect(true);return}
   if(d.sg){const i=$('in-'+d.sg);const v=parse(i.value);if(v===null||isNaN(v)){i.value=i.value.startsWith('-')?i.value.slice(1):'-'+i.value}else i.value=String(-v);S.draft[d.sg]=i.value;i.focus();return}
   if(b.id==='undo'){const a=activeSession();if(a&&a.swings.length){a.swings=a.swings.slice(0,-1);render();save('sessions/'+a.id,strip(a))}return}
