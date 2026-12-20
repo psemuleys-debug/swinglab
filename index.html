@@ -133,6 +133,11 @@ body.tv #parkHud .big{font-size:max(30px,7.5vh)}
 body.tv #parkHud .big small{font-size:max(13px,2.6vh)}}
 body.tv #tvExit{display:block;position:fixed;top:max(10px,env(safe-area-inset-top));right:max(10px,env(safe-area-inset-right));z-index:6;opacity:.45;background:rgba(8,16,36,.7);color:#fff;border-color:transparent}
 body.tv #tvExit:hover,body.tv #tvExit:focus-visible{opacity:1}
+#tvNav{display:none}
+body.tv #tvNav{display:flex;align-items:center;gap:6px;position:fixed;top:calc(max(10px,env(safe-area-inset-top)) + 52px);right:max(10px,env(safe-area-inset-right));z-index:6;opacity:.5}
+body.tv #tvNav:hover,body.tv #tvNav:focus-within{opacity:1}
+body.tv #tvNav button{background:rgba(8,16,36,.7);color:#fff;border-color:transparent;min-height:40px;padding:0 12px}
+body.tv #tvPos{color:#fff;font-weight:600;font-size:14px;text-shadow:0 1px 3px #000;min-width:4.5em;text-align:center}
 @media(prefers-reduced-motion:no-preference){.bar .f{transition:width .3s}}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
@@ -161,7 +166,7 @@ body.tv #tvExit:hover,body.tv #tvExit:focus-visible{opacity:1}
     <div id="parkStage"><canvas id="parkCv" aria-label="3D ballpark showing estimated ball flights"></canvas>
       <div id="parkHud"></div>
       <div id="parkMsg" class="hide"></div>
-      <img id="tvLogo" src="logo.png" alt="Whatcom Prep Baseball"><button id="tvExit">Exit TV mode</button>
+      <img id="tvLogo" src="logo.png" alt="Whatcom Prep Baseball"><button id="tvExit">Exit TV mode</button><div id="tvNav"><button id="tvPrev" aria-label="Previous hit">◀ Prev</button><span id="tvPos"></span><button id="tvReplay">Replay</button><button id="tvNext" aria-label="Next hit">Next ▶</button></div>
       <div class="cams seg"><button data-cam="plate" aria-pressed="true">Home plate</button><button data-cam="stands" aria-pressed="false">Stands</button><button data-cam="high" aria-pressed="false">High view</button><button data-cam="follow" aria-pressed="false">Follow ball</button></div>
     </div>
     <div id="parkCtl"></div>
@@ -410,7 +415,7 @@ function vDevices(){
 // Protocol from the community-decoded open-source gsp-r10-adapter (MIT licence). Garmin publishes no SDK, so this may break with firmware updates.
 const R10U={iface:'6a4e2800-667b-11e3-949a-0800200c9a66',notify:'6a4e2812-667b-11e3-949a-0800200c9a66',write:'6a4e2822-667b-11e3-949a-0800200c9a66',
   meas:'6a4e3400-667b-11e3-949a-0800200c9a66',measC:['6a4e3401-667b-11e3-949a-0800200c9a66','6a4e3402-667b-11e3-949a-0800200c9a66','6a4e3403-667b-11e3-949a-0800200c9a66']};
-const R10={pause:false,minEv:25,state:'off',msg:'',log:[],dev:null,wr:null,hdr:0,hs:null,buf:[],cnt:0,wait:null,q:Promise.resolve(),shots:new Set(),last:null};
+const R10={adj:(()=>{try{return Number(localStorage.getItem('swinglab:r10adj'))||0}catch(e){return 0}})(),pause:false,minEv:25,state:'off',msg:'',log:[],dev:null,wr:null,hdr:0,hs:null,buf:[],cnt:0,wait:null,q:Promise.resolve(),shots:new Set(),last:null};
 const hx=a=>Array.from(a,b=>b.toString(16).padStart(2,'0')).join('');
 const unhx=s=>Uint8Array.from(s.match(/../g)||[],h=>parseInt(h,16));
 function r10Log(t){const d=new Date();R10.log.push(d.toTimeString().slice(0,8)+' '+t);if(R10.log.length>400)R10.log.splice(0,R10.log.length-400);const el=$('r10log');if(el){el.textContent=R10.log.join('\n');el.scrollTop=el.scrollHeight}}
@@ -470,8 +475,9 @@ async function r10Shot(x){R10.last=x;
   if(!S.pid){r10Log('no player selected, shot not saved');r10Set('on','Shot received, but add a player to save it');return}
   let a=activeSession();
   if(!a||!a.dev||!a.dev.r10){if(a&&!a.dev.r10){a.dev={...a.dev,r10:true}}else{a={id:uid(),playerId:S.pid,start:Date.now(),end:null,kind:'Live R10',dev:{r10:true,blast:false,pr:false},src:{},swings:[]};S.sessions.push(a);S.act=a.id}}
-  a.src={...a.src,ev:{device:'Garmin R10',method:'live Bluetooth'},la:{device:'Garmin R10',method:'live Bluetooth'},dir:{device:'Garmin R10',method:'live Bluetooth'}};
+  a.src={...a.src,ev:{device:'Garmin R10',method:R10.adj?`live Bluetooth, your ${R10.adj>0?'+':''}${R10.adj}% adjustment applied (raw value kept)`:'live Bluetooth'},la:{device:'Garmin R10',method:'live Bluetooth'},dir:{device:'Garmin R10',method:'live Bluetooth'}};
   const s={id:uid(),t:Date.now(),live:'r10'};['ev','la','dir'].forEach(k=>{if(x[k]!=null&&isFinite(x[k]))s[k]=x[k]});
+  if(R10.adj&&num(s.ev)){s.evRaw=s.ev;s.evAdj=R10.adj;s.ev=Math.round(s.ev*(1+R10.adj/100)*10)/10}
   a.swings=[...(a.swings||[]),s];r10Set('on',`Last shot: ${s.ev} mph, ${s.la??'–'}°, ${s.dir??'–'}° (saved)`);
   if(S.tab!=='park')safeRender();else parkView();await save('sessions/'+a.id,strip(a))}
 
@@ -507,6 +513,7 @@ function r10StatusHtml(){const c={on:'#168a7c',busy:'#b07a00',err:'var(--blast)'
 function r10Card(){return `<div class="card dev" style="grid-column:1/-1"><div class="row sp"><h3>Live R10 link <span class="tag t-calc">beta</span></h3>${tag('r10')}</div>
   <p class="small mut">Connects straight to the Garmin R10 over Bluetooth and logs each hit's exit velo, launch angle and direction automatically (tagged R10). Needs the Bluefy browser on iPhone or iPad; Safari can't use Bluetooth. Readings under 25 mph are ignored, since the radar can pick up people or things moving nearby. Pause saving whenever the R10 is on but no one is hitting. Uses a community-decoded protocol, not an official Garmin one.</p>
   <div class="row"><button class="pri" id="r10btn">${R10.dev?'Disconnect':'Connect R10'}</button><button id="r10cal">Calibrate tilt</button><button id="r10pause" aria-pressed="${R10.pause}">${R10.pause?'Resume saving hits':'Pause saving hits'}</button><span id="r10st">${r10StatusHtml()}</span></div>
+  <label style="margin-top:10px;max-width:280px">Exit velo adjustment (%)<input id="r10adj" type="number" inputmode="decimal" step="0.5" value="${R10.adj}"></label><p class="note">The R10 is built to measure golf balls. If its exit velos read high for a baseball, enter a correction, for example -5 to take 5% off. It applies to new hits only, and each hit keeps the raw R10 number too.</p>
   <details style="margin-top:10px"><summary class="small">Debug log (for troubleshooting)</summary><pre id="r10log" style="max-height:260px;overflow:auto;font-size:12px;background:var(--bg);padding:8px;border-radius:8px;white-space:pre-wrap;user-select:text">${esc(R10.log.join('\n'))}</pre></details></div>`}
 
 const VIEWS={dash:vDash,hit:vHit,park:()=>'',swing:vSwing,hist:vHist,players:vPlayers,devices:vDevices};
@@ -540,6 +547,7 @@ async function logSwing(){
   const first=M.find(m=>a.dev[m.d]);if(first&&$('in-'+first.k))$('in-'+first.k).focus();
   await save('sessions/'+a.id,strip(a));
 }
+document.addEventListener('change',e=>{if(e.target&&e.target.id==='r10adj'){const v=parse(e.target.value);R10.adj=v!=null&&!isNaN(v)?Math.max(-30,Math.min(30,v)):0;e.target.value=R10.adj;try{localStorage.setItem('swinglab:r10adj',String(R10.adj))}catch(x){}r10Log('exit velo adjustment set to '+R10.adj+'%')}});
 const strip=s=>{const {id,...r}=s;return r};
 
 document.addEventListener('click',e=>{
@@ -842,7 +850,7 @@ function hud(tr,i){const s=tr.sw;const d=tr.dist;
    <div><div class="lb">Direction</div><div class="big">${esc(fmtV('dir',s.dir))}</div></div>
    <div><div class="lb">Distance</div><div class="big">${Math.round(d)}<small>ft${tr.est?' est.':''}</small></div></div></div>`}
 function flyList(list,startIdx){P.queue=list.map((s,i)=>({s,i:i+(startIdx||0)}));nextFly()}
-function nextFly(){const q=P.queue.shift();if(!q){P.fly=null;return}const tr=traj(q.s);if(!tr){nextFly();return}
+function nextFly(){const q=P.queue.shift();if(!q){P.fly=null;return}if(!q.s.demo){P.cur=q.i}setTimeout(tvPos,0);const tr=traj(q.s);if(!tr){nextFly();return}
   P.fly={tr,t0:performance.now(),i:q.i,done:false};P.fdir=null;if(document.body.classList.contains('tv'))setCam('follow');hud(tr,q.i);P.ball.visible=P.shadow.visible=true;kick()}
 function step(now){
   P.raf=0;if(!P.ready||S.tab!=='park')return;
@@ -878,7 +886,7 @@ function parkView(){
   const tv=document.body.classList.contains('tv');
   if(tv){ // TV: always the newest session of any player, updated live as swings are logged on another device
     const latest=S.sessions.slice().sort((a,b)=>b.start-a.start)[0];
-    if(latest&&latest.id!==P.sid){P.sid=latest.id;P.shown=false;P.fly=null;P.queue=[]}
+    if(latest&&latest.id!==P.sid){P.sid=latest.id;P.cur=null;P.shown=false;P.fly=null;P.queue=[]}
     P.tvPid=latest?.playerId;
     const hits=latest?latest.swings.filter(w=>num(w.ev)):[];
     if(P.failed||!P.ready)return;
@@ -909,9 +917,13 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
   if(b.dataset.demo){P.demo=DEMOS[b.dataset.demo];setTV(true);return}
   if(b.id==='tvExit'){setTV(false);return}
   const sess=S.sessions.find(s=>s.id===P.sid);const hits=sess?sess.swings.filter(w=>num(w.ev)):[];
+  if(b.id==='tvPrev'||b.id==='tvNext'||b.id==='tvReplay'){tvStep(hits,b.id==='tvPrev'?-1:b.id==='tvNext'?1:0);return}
   if(b.id==='parkAll'){flyList(hits,0);return}
   if(b.dataset.flyi!==undefined){const i=+b.dataset.flyi;flyList([hits[i]],i)}});
-addEventListener('keydown',e=>{if(e.key==='Escape'&&document.body.classList.contains('tv'))setTV(false)});
+addEventListener('keydown',e=>{if(!document.body.classList.contains('tv'))return;if(e.key==='Escape')setTV(false);else if(e.key==='ArrowLeft'||e.key==='ArrowRight'||e.key===' '){e.preventDefault();const sess=S.sessions.find(s=>s.id===P.sid);tvStep(sess?sess.swings.filter(w=>num(w.ev)):[],e.key==='ArrowLeft'?-1:e.key==='ArrowRight'?1:0)}});
+// TV: step back and forth through this session's hits, or replay the one on screen
+function tvStep(hits,d){if(!hits.length)return;const cur=P.cur==null||P.cur>=hits.length?hits.length-1:P.cur;const i=Math.max(0,Math.min(hits.length-1,cur+d));P.shown=true;flyList([hits[i]],i)}
+function tvPos(){const el=$('tvPos');if(!el)return;const sess=S.sessions.find(s=>s.id===P.sid),n=sess?sess.swings.filter(w=>num(w.ev)).length:0;el.textContent=n&&P.cur!=null?`Hit ${P.cur+1} of ${n}`:''}
 document.addEventListener('change',e=>{if(e.target.id==='parkSess'){P.sid=e.target.value;P.shown=false;P.fly=null;P.queue=[];parkView()}});
 
 // ---------- data ----------
