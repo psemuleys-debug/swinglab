@@ -101,6 +101,9 @@ dt{color:var(--mut)}dd{margin:0}
 #parkHud .big{color:#fff}#parkHud .big small{color:#c9d3e8}
 #parkHud .hs{display:flex;gap:18px;flex-wrap:wrap}
 #parkHud .lb{font-size:13px;color:#c9d3e8}
+#parkWarn{position:absolute;left:12px;right:12px;top:64px;z-index:5;background:#b3261e;color:#fff;border:0;border-radius:12px;padding:10px 14px;font-size:15px;line-height:1.35;text-align:left;min-height:0}
+#parkWarn b{display:block;font-size:16px}
+body.tv #parkWarn{top:auto;bottom:90px;left:50%;right:auto;transform:translateX(-50%);max-width:560px}
 #parkMsg{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:20px;background:rgba(10,20,42,.72);color:#fff;font-size:17px}
 .cams{position:absolute;right:10px;bottom:10px}
 .cams button{background:rgba(10,20,42,.75);border-color:transparent;color:#fff;min-height:40px;font-size:15px}
@@ -108,6 +111,17 @@ dt{color:var(--mut)}dd{margin:0}
 #parkCtl{margin-top:16px}
 #tvExit{display:none}
 #tvLogo{display:none}
+#reelCv,#reelCtl{display:none}
+body.reel{overflow:hidden;background:#05080f}
+body.reel header,body.reel #status,body.reel #parkCtl,body.reel .cams,body.reel #parkHud{display:none!important}
+body.reel main{padding:0;max-width:none}
+body.reel #parkStage{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(100vw,56.25vh);width:min(100vw,56.25dvh);height:auto;aspect-ratio:9/16;min-height:0;border-radius:0;z-index:5}
+body.reel #reelCv{display:block;position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+body.reel #reelCtl{display:flex;flex-wrap:wrap;gap:6px;align-items:center;position:fixed;top:max(8px,env(safe-area-inset-top));right:max(8px,env(safe-area-inset-right));z-index:7;opacity:0;pointer-events:none;transition:opacity .4s;max-width:calc(100vw - 16px);justify-content:flex-end}
+body.reel.ctl #reelCtl{opacity:.9;pointer-events:auto}
+body.reel #reelCtl button{background:rgba(8,16,36,.75);color:#fff;border-color:transparent;min-height:36px;font-size:14px;padding:0 10px}
+body.reel #reelMsg{color:#fff;font-size:13px;text-shadow:0 1px 3px #000;flex-basis:100%;text-align:right}
+body.reel.rec #reelCtl button{display:none}
 body.tv #tvLogo{display:block;position:fixed;top:max(2vh,env(safe-area-inset-top));left:max(2vw,env(safe-area-inset-left));z-index:6;width:max(64px,11vh);height:auto;border-radius:50%;background:#fff;box-shadow:0 2px 12px rgba(0,0,0,.35)}
 body.tv{overflow:hidden;background:#000}
 body.tv header,body.tv #status,body.tv #parkCtl,body.tv .cams{display:none!important}
@@ -170,9 +184,9 @@ body.tv #tvTop .st small{font-size:.75em;opacity:.8}
   <section id="v-hit" class="hide"></section>
   <section id="v-park" class="hide">
     <div id="parkStage"><canvas id="parkCv" aria-label="3D ballpark showing estimated ball flights"></canvas>
-      <div id="parkHud"></div>
-      <div id="parkMsg" class="hide"></div>
-      <img id="tvLogo" src="logo.png" alt="Whatcom Prep Baseball"><button id="tvExit">Exit TV mode</button><div id="tvTop" aria-live="polite"><div class="nm"></div><div class="st"></div></div><div id="tvNav"><button id="tvPrev" aria-label="Previous hit">◀</button><button id="tvReplay" aria-label="Replay this hit">↻</button><button id="tvNext" aria-label="Next hit">▶</button></div>
+      <div id="parkHud"></div><canvas id="reelCv" aria-hidden="true"></canvas>
+      <div id="parkMsg" class="hide"></div><button id="parkWarn" class="hide" aria-live="polite"></button>
+      <div id="reelCtl"><button id="reelClose">✕ Close</button><button id="reelAgain">↻ Replay</button><button id="reelRec">Export video</button><span id="reelMsg" aria-live="polite"></span></div><img id="tvLogo" src="logo.png" alt="Whatcom Prep Baseball"><button id="tvExit">Exit TV mode</button><div id="tvTop" aria-live="polite"><div class="nm"></div><div class="st"></div></div><div id="tvNav"><button id="tvPrev" aria-label="Previous hit">◀</button><button id="tvReplay" aria-label="Replay this hit">↻</button><button id="tvNext" aria-label="Next hit">▶</button></div>
       <div class="cams seg"><button data-cam="plate" aria-pressed="true">Home plate</button><button data-cam="stands" aria-pressed="false">Stands</button><button data-cam="high" aria-pressed="false">High view</button><button data-cam="follow" aria-pressed="false">Follow ball</button></div>
     </div>
     <div id="parkCtl"></div>
@@ -327,11 +341,11 @@ function vHit(){
    </div></div>`;
 }
 
-function swRow(s,n,sess){
+function swRow(s,n,sess,sid){
   const parts=M.filter(m=>num(s[m.k])).map(m=>`<span><span class="small mut">${esc(m.d==='pr'?'Radar EV':m.l)}</span> <b>${esc(fmtV(m.k,s[m.k]))}</b></span>`);
   const sm=smash(s);if(num(sm))parts.push(`<span><span class="small mut">Smash</span> <b>${r1(sm*100)/100}</b></span>`);
   const oc=num(s.ev)?outcome(s):null;if(oc)parts.push(`<span><span class="tag t-calc">sim</span> <b>${esc(RES[oc.res])}</b> <span class="small mut">${esc(oc.text)}</span></span>`);
-  return `<div class="sw"><span class="n">#${n}</span><span class="v">${parts.join('')||'<span class="mut">empty</span>'}</span>${sess?`<button class="ghost danger small" data-delsw="${esc(s.id)}">${S.arm==='sw'+s.id?'Tap to delete':'Delete'}</button>`:''}</div>`;
+  return `<div class="sw"><span class="n">#${n}</span><span class="v">${parts.join('')||'<span class="mut">empty</span>'}</span>${(sid||sess)&&num(s.ev)?`<button class="small" data-reel="${esc((sid||sess.id)+'|'+s.id)}">Reel</button>`:''}${sess?`<button class="ghost danger small" data-delsw="${esc(s.id)}">${S.arm==='sw'+s.id?'Tap to delete':'Delete'}</button>`:''}</div>`;
 }
 
 function vSwing(){
@@ -373,7 +387,7 @@ function vHist(){
      <div class="stat" style="margin-bottom:10px"><div class="l">Simulated results ${calcTag}</div><div style="font-weight:600;font-size:18px">${esc(statsLine(sessStats(op.swings||[])))}</div></div>
      <p class="note" style="margin:0 0 8px">${esc(SIM_NOTE)}</p>
      <p class="note" style="margin:0 0 8px">Sources: ${Object.keys(DEV).filter(d=>op.dev[d]).map(d=>tag(d)+' '+esc(DEV[d].n)).join(', ')}. Entered by hand.</p>
-     <div class="list">${(op.swings||[]).map((s,i)=>swRow(s,i+1,null)).join('')||'<p class="mut">No swings.</p>'}</div></div>`:''}`;
+     <div class="list">${(op.swings||[]).map((s,i)=>swRow(s,i+1,null,op.id)).join('')||'<p class="mut">No swings.</p>'}</div></div>`:''}`;
 }
 
 function cmpView([a,b]){
@@ -545,6 +559,66 @@ function r10Card(){return `<div class="card dev" style="grid-column:1/-1"><div c
   <div class="row" style="margin-top:12px"><span class="small mut">Exit velo adjustment</span><button id="r10m" aria-label="Lower adjustment by 1 percent" style="min-width:48px;font-size:20px">−</button><b id="r10v" style="min-width:3.5em;text-align:center;font-size:18px">${R10.adj>0?'+':''}${R10.adj}%</b><button id="r10p" aria-label="Raise adjustment by 1 percent" style="min-width:48px;font-size:20px">+</button></div><p class="note">The R10 is built to measure golf balls. If its exit velos read high for a baseball, tap − to take some off, for example −4%. It applies to new hits only, and each hit keeps the raw R10 number too.</p>
   <details style="margin-top:10px"><summary class="small">Debug log (for troubleshooting)</summary><pre id="r10log" style="max-height:260px;overflow:auto;font-size:12px;background:var(--bg);padding:8px;border-radius:8px;white-space:pre-wrap;user-select:text">${esc(R10.log.join('\n'))}</pre></details></div>`}
 
+// ---------- Reel: a vertical 9:16 replay of one hit, for Instagram ----------
+const reelLogo=new Image();reelLogo.src='logo.png';
+function reelCtl(){document.body.classList.add('ctl');clearTimeout(P.ctlT);P.ctlT=setTimeout(()=>{if(!document.body.classList.contains('rec'))document.body.classList.remove('ctl')},3500)}
+document.addEventListener('pointerdown',e=>{if(P.reel&&!e.target.closest('#reelCtl'))reelCtl()});
+function reelOpen(sid,wid){
+  const sess=S.sessions.find(x=>x.id===sid);if(!sess)return;const idx=(sess.swings||[]).findIndex(w=>w.id===wid);const sw=sess.swings[idx];if(!sw||!num(sw.ev))return;
+  readDraft();P.reel={sess,sw,idx,back:S.tab,started:false};document.body.classList.add('reel');reelCtl();S.tab='park';render();setTimeout(()=>{sizePark();kick()},50)}
+function reelExit(){if(!P.reel)return;if(P.reel.rec)try{P.reel.rec.stop()}catch(e){}const back=P.reel.back;P.reel=null;P.fly=null;P.queue=[];document.body.classList.remove('reel','rec','ctl');
+  const c=$('reelCv');if(c)c.getContext('2d').clearRect(0,0,c.width,c.height);$('reelMsg').textContent='';setCam('plate');S.tab=back||'hist';render();setTimeout(()=>{sizePark();kick()},50)}
+function reelStart(){const R=P.reel;if(!R)return;R.stage='pre';R.t=performance.now();P.fly=null;P.queue=[];P.trailG.setDrawRange(0,0);
+  const tr=traj(R.sw);R.tr=tr;const e=tr.pts[tr.pts.length-1],d=Math.hypot(e.x,e.z)||1;R.u={x:e.x/d,z:e.z/d};
+  const p0=tr.pts[0];P.ball.position.set(p0.x,p0.y+0.5,p0.z);P.shadow.position.set(p0.x,0.7,p0.z);P.ball.visible=P.shadow.visible=true;P.fdir={x:R.u.x,z:R.u.z};
+  P.cam.mode='follow';P.camera.position.set(-R.u.x*50,42,-R.u.z*50);P.camera.lookAt(R.u.x*60,8,R.u.z*60);kick()}
+function reelFly(spd){const R=P.reel;P.queue=[];P.fly={tr:R.tr,t0:performance.now(),i:R.idx,done:false,spd};P.fdir=null;P.cam.mode='follow';
+  P.camera.position.set(-R.u.x*50,42,-R.u.z*50);P.ball.visible=P.shadow.visible=true}
+function reelTick(now){const R=P.reel;if(!R||!R.stage)return;const f=P.fly;
+  if(R.stage==='pre'&&now-R.t>700){reelFly(1);R.stage='fly'}
+  else if(R.stage==='fly'&&f&&f.done&&now-f.end>1300){reelFly(0.4);R.stage='slow';R.t=now}
+  else if(R.stage==='slow'&&f&&f.done&&now-f.end>2600){R.stage='end';R.t=now;if(R.rec)setTimeout(()=>{try{R.rec.stop()}catch(e){}},300)}
+  const cv=$('reelCv');if(!cv)return;const W=cv.clientWidth,H=cv.clientHeight,dpr=Math.min(devicePixelRatio||1,2);
+  if(cv.width!==Math.round(W*dpr)||cv.height!==Math.round(H*dpr)){cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr)}
+  const g=cv.getContext('2d');g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,cv.width,cv.height);reelDraw(g,cv.width,cv.height,R);
+  if(R.rec&&R.rc){const c=R.rc,x=c.getContext('2d');x.drawImage(P.r.domElement,0,0,c.width,c.height);reelDraw(x,c.width,c.height,R)}}
+function rr(g,x,y,w,h,r){g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath()}
+function reelDraw(g,W,H,R){const u=W/100,sw=R.sw,pl=S.players.find(p=>p.id===R.sess.playerId)||{},oc=outcome(sw),tr=R.tr;
+  const F=(wt,sz)=>`${wt} ${Math.round(sz)}px "Barlow Condensed", "Arial Narrow", sans-serif`;
+  // top band
+  let gr=g.createLinearGradient(0,0,0,H*.3);gr.addColorStop(0,'rgba(10,20,42,.92)');gr.addColorStop(.7,'rgba(10,20,42,.55)');gr.addColorStop(1,'rgba(10,20,42,0)');g.fillStyle=gr;g.fillRect(0,0,W,H*.3);
+  const ls=15*u;if(reelLogo.complete&&reelLogo.naturalWidth){g.save();g.beginPath();g.arc(5*u+ls/2,5*u+ls/2,ls/2,0,7);g.fillStyle='#fff';g.fill();g.drawImage(reelLogo,5*u,5*u,ls,ls);g.restore()}
+  g.textBaseline='alphabetic';g.textAlign='left';g.fillStyle='#fff';g.font=F(700,8*u);
+  const nm=((pl.num?'#'+pl.num+' ':'')+(pl.name||'')).toUpperCase();g.fillText(nm,23*u,12.5*u,72*u);
+  g.fillStyle='#7fe3d5';g.font=F(600,4.2*u);g.fillText((pl.team||'Whatcom Prep Baseball').toUpperCase(),23*u,18*u,72*u);
+  // the call, once the ball has landed the first time
+  const landed=R.stage==='slow'||R.stage==='end'||(R.stage==='fly'&&P.fly&&P.fly.done);
+  if(oc&&landed){const big=RES[oc.res].toUpperCase();g.textAlign='center';g.font=F(700,13*u);g.lineWidth=1.2*u;g.strokeStyle='rgba(5,10,25,.85)';g.strokeText(big,W/2,H*.2+8*u,92*u);
+    g.fillStyle=oc.res==='HR'?'#ffd400':oc.res==='OUT'||oc.res==='FOUL'?'#ffb4a8':'#ffffff';g.fillText(big,W/2,H*.2+8*u,92*u);
+    g.font=F(600,4.6*u);g.strokeStyle='rgba(5,10,25,.8)';g.lineWidth=.8*u;g.strokeText(oc.text,W/2,H*.2+14*u,90*u);g.fillStyle='#e8f6f3';g.fillText(oc.text,W/2,H*.2+14*u,90*u)}
+  if(R.stage==='slow'){g.textAlign='center';g.font=F(700,4.4*u);const t='SLOW-MO REPLAY',tw=g.measureText(t).width+5*u;g.fillStyle='#23a796';rr(g,W/2-tw/2,H*.2+18*u,tw,7*u,3.5*u);g.fill();g.fillStyle='#fff';g.fillText(t,W/2,H*.2+23.2*u)}
+  // stat card
+  const ch=19*u,cy=H-ch-9*u;g.fillStyle='rgba(10,20,42,.88)';rr(g,5*u,cy,90*u,ch,3*u);g.fill();g.fillStyle='#23a796';g.fillRect(5*u,cy+ch-1*u,90*u,1*u);
+  const cols=[['EXIT VELO',fmtV('ev',sw.ev),'MPH'],['LAUNCH',fmtV('la',sw.la),''],['DISTANCE',tr?String(Math.round(tr.dist)):'–','FT']];
+  cols.forEach(([l,v,un],i)=>{const cx=5*u+90*u*(i+.5)/3;g.textAlign='center';g.fillStyle='#c9d3e8';g.font=F(600,3.6*u);g.fillText(l,cx,cy+6*u);
+    g.fillStyle='#fff';g.font=F(700,9*u);const vw=g.measureText(v).width;g.fillText(v,cx-(un?2*u:0),cy+15.5*u);if(un){g.fillStyle='#c9d3e8';g.font=F(600,3.6*u);g.textAlign='left';g.fillText(un,cx-2*u+vw/2+1*u,cy+15.5*u)}});
+  g.textAlign='center';g.fillStyle='rgba(255,255,255,.75)';g.font=F(600,2.9*u);g.fillText('WHATCOM PREP BASEBALL · Ball flight and call simulated from launch data',W/2,H-4*u,92*u)}
+async function reelRecord(){const R=P.reel,msg=$('reelMsg');if(!R||R.rec)return;
+  const c=document.createElement('canvas');c.width=720;c.height=1280;
+  if(!c.captureStream||typeof MediaRecorder==='undefined'){msg.textContent='This browser can\u2019t save video. Use the iPhone screen recorder while the reel plays.';return}
+  const types=['video/mp4;codecs=avc1','video/mp4','video/webm;codecs=vp9','video/webm'],type=types.find(t=>MediaRecorder.isTypeSupported&&MediaRecorder.isTypeSupported(t))||'';
+  let rec;try{rec=new MediaRecorder(c.captureStream(30),type?{mimeType:type,videoBitsPerSecond:6e6}:undefined)}catch(e){msg.textContent='Video saving isn\u2019t supported here. Use the iPhone screen recorder instead.';return}
+  const chunks=[];rec.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};
+  rec.onstop=async()=>{document.body.classList.remove('rec');reelCtl();if(P.reel){P.reel.rec=null;P.reel.rc=null}
+    const mt=rec.mimeType||type||'video/mp4',ext=/mp4/.test(mt)?'mp4':'webm',pl=S.players.find(p=>p.id===R.sess.playerId)||{};
+    const name=`${(pl.name||'hit').replace(/[^A-Za-z0-9]+/g,'-')}-${new Date(R.sess.start).toISOString().slice(0,10)}-swing${R.idx+1}.${ext}`;
+    const blob=new Blob(chunks,{type:mt.split(';')[0]});if(!blob.size){msg.textContent='Nothing was recorded. Try the iPhone screen recorder instead.';return}
+    const file=new File([blob],name,{type:blob.type});
+    if(window.claude){try{const dl=await window.claude.use('downloads');if(dl){await dl.save({filename:name,data:blob});msg.textContent='Video saved: '+name;return}}catch(e){if(e&&e.code==='declined'){msg.textContent='Save cancelled. Tap Export video to try again.';return}msg.textContent='Could not save the video here. Use the iPhone screen recorder instead.';return}}
+    try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file]});msg.textContent='Saved. Pick "Save Video" or Instagram in the share sheet.';return}}catch(e){if(e&&e.name==='AbortError'){msg.textContent='Share cancelled. Tap Export video to try again.';return}}
+    const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},4000);msg.textContent='Video saved as '+name+(ext==='webm'?' (WebM: Instagram may need it converted)':'')};
+  R.rc=c;R.rec=rec;document.body.classList.add('rec');msg.textContent='Recording… keep this screen open';rec.start(250);reelStart()}
+
 const VIEWS={dash:vDash,hit:vHit,park:()=>'',swing:vSwing,hist:vHist,players:vPlayers,devices:vDevices};
 
 function render(){
@@ -593,6 +667,7 @@ document.addEventListener('click',e=>{
     const s={id:uid(),playerId:S.pid,start:Date.now(),end:null,kind:S.newS.kind,dev:{...S.newS.dev},src,swings:[]};
     S.sessions.push(s);S.act=s.id;setStatus('');render();save('sessions/'+s.id,strip(s));return}
   if(b.id==='logS'){logSwing();return}
+  if(d.reel){const [sid,wid]=d.reel.split('|');reelOpen(sid,wid);return}
   if(b.id==='rPrev'){S.roster={text:$('rText').value,team:$('rTeam').value.trim(),list:parseRoster($('rText').value)};render();return}
   if(b.id==='rClear'){S.roster=null;render();return}
   if(b.id==='rAdd'){const R=S.roster;if(!R||!R.list)return;const have=new Set(S.players.map(p=>String(p.name).toLowerCase()));const add=R.list.filter(p=>!have.has(p.name.toLowerCase()));
@@ -671,6 +746,16 @@ function loadThree(){
   sc.onerror=()=>{P.loading=false;P.failed=true;parkMsg('The 3D field could not load. Check your connection and open this tab again.')};
   document.head.appendChild(sc);
 }
+// field photos that failed to load (missing from the website, or a misspelled / wrong-case file name)
+const FIELD_MISSING=new Set();
+function fieldMissing(f){FIELD_MISSING.add(f);const w=$('parkWarn');if(!w)return;
+  w.innerHTML='<b>Field photos did not load</b>Missing: '+[...FIELD_MISSING].join(', ')+'. Upload these files next to index.html (same folder, exact lower-case names), then reload. Tap to hide.';
+  w.classList.remove('hide');w.onclick=()=>w.classList.add('hide')}
+// load an image; on failure try once more past any cached error, then report it
+function loadImg(src){return new Promise(res=>{const i=new Image();let tried=false;
+  i.onload=()=>res(i);
+  i.onerror=()=>{if(!tried){tried=true;i.src=src+'?r='+Date.now();return}fieldMissing(src);res(null)};
+  i.src=src})}
 function parkMsg(t){const m=$('parkMsg');m.textContent=t||'';m.classList.toggle('hide',!t)}
 
 function paintPanorama(){
@@ -690,7 +775,7 @@ function textSprite(t,sz,bg){
 const HIGH=(()=>{try{return localStorage.getItem('swinglab:q')==='high'}catch(e){return false}})();
 async function initPark(){
   const T=THREE,cv=$('parkCv');
-  const img=src=>new Promise(res=>{const i=new Image();i.onload=()=>res(i);i.onerror=()=>res(null);i.src=src});
+  const img=loadImg;
   const [gI,cI,lI]=await Promise.all([img('grass-wp.jpg'),img('clay-wp.jpg'),img('logo.png')]);
   let r;try{r=new T.WebGLRenderer({canvas:cv,antialias:true})}catch(e){P.failed=true;parkMsg('This device could not start 3D graphics.');return}
   r.setPixelRatio(Math.min(devicePixelRatio||1,HIGH?3:2));r.outputEncoding=T.sRGBEncoding;r.toneMapping=T.ACESFilmicToneMapping;r.toneMappingExposure=0.82;r.shadowMap.enabled=true;r.shadowMap.type=T.PCFSoftShadowMap;
@@ -708,7 +793,7 @@ async function initPark(){
   // real skyline from the team photo, wrapped behind the outfield (Mt. Baker, Old City Hall, the bay)
   // the photo covers 120 degrees; mirrored strips of its own edges carry the city and bay on past the foul poles
   const SKY_R=304,PH_HALF=48,EXT=0.4; // Whatcom Prep panorama (trees, light poles, city, Mt. Baker, the bay) right up against the fence; it spans about 96 degrees
-  const skyImg=new Image();skyImg.onload=()=>{
+  const skyImg=new Image();let skyRetry=false;skyImg.onerror=()=>{if(!skyRetry){skyRetry=true;skyImg.src='skyline-wp.jpg?r='+Date.now();return}fieldMissing('skyline-wp.jpg')};skyImg.onload=()=>{
     const w=skyImg.naturalWidth,h=skyImg.naturalHeight,e=Math.round(w*EXT),W=w+2*e;
     const a=document.createElement('canvas');a.width=W;a.height=h;const ga=a.getContext('2d');
     ga.drawImage(skyImg,e,0);
@@ -789,7 +874,7 @@ async function initPark(){
   parkMsg('');
   // orbit controls (drag / pinch / wheel)
   let drag=null,pinch=null;
-  cv.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY,id:e.pointerId};cv.setPointerCapture(e.pointerId);if(P.cam.mode==='follow')setCam('plate')});
+  cv.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY,id:e.pointerId};cv.setPointerCapture(e.pointerId);if(P.cam.mode==='follow'&&!P.reel)setCam('plate')});
   cv.addEventListener('pointermove',e=>{if(!drag||pinch)return;P.cam.az-=(e.clientX-drag.x)*0.005;P.cam.el=Math.max(0.02,Math.min(1.45,P.cam.el+(e.clientY-drag.y)*0.004));drag.x=e.clientX;drag.y=e.clientY;kick()});
   cv.addEventListener('pointerup',()=>drag=null);cv.addEventListener('pointercancel',()=>drag=null);
   cv.addEventListener('wheel',e=>{e.preventDefault();P.cam.dist=Math.max(80,Math.min(1400,P.cam.dist*(1+e.deltaY*0.001)));kick()},{passive:false});
@@ -801,7 +886,7 @@ async function initPark(){
 }
 function sizePark(){if(!P.ready)return;const st=$('parkStage'),w=st.clientWidth,h=st.clientHeight;if(!w||!h)return;P.r.setSize(w,h,false);P.camera.aspect=w/h;
   // TV mode: lift the picture so the ball in flight sits above the stats strip at the bottom
-  if(document.body.classList.contains('tv'))P.camera.setViewOffset(w,h,0,Math.round(h*(w>h?0.16:0.1)),w,h);else P.camera.clearViewOffset();
+  if(document.body.classList.contains('tv')||P.reel)P.camera.setViewOffset(w,h,0,Math.round(h*(P.reel?0.08:w>h?0.16:0.1)),w,h);else P.camera.clearViewOffset();
   P.camera.updateProjectionMatrix()}
 function setCam(m){P.cam.mode=m;Object.assign(P.cam,m==='high'?{az:0,el:1.05,dist:560,tx:0,ty:0,tz:-170}:m==='plate'?{az:0,el:0.02,dist:230,tx:0,ty:10,tz:-200}:m==='stands'?{az:0.55,el:0.16,dist:360,tx:0,ty:30,tz:-170}:{});document.querySelectorAll('[data-cam]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.cam===m));kick()}
 function placeCam(){const c=P.cam,k=P.cam;if(c.mode==='follow'&&P.ball.visible){const b=P.ball.position,d=Math.hypot(b.x,b.z),ux=d>1?b.x/d:0,uz=d>1?b.z/d:-1,back=Math.max(d-55,-50);
@@ -888,13 +973,14 @@ function nextFly(){const q=P.queue.shift();if(!q){P.fly=null;return}if(!q.s.demo
 function step(now){
   P.raf=0;if(!P.ready||S.tab!=='park')return;
   let busy=false;
-  if(P.fly){const f=P.fly,pts=f.tr.pts,last=pts[pts.length-1];const tt=reduce?last.t:(now-f.t0)/1000*1.0;
+  if(P.fly){const f=P.fly,pts=f.tr.pts,last=pts[pts.length-1];const tt=reduce&&!f.spd?last.t:(now-f.t0)/1000*(f.spd||1);
     let n=pts.findIndex(p=>p.t>tt);if(n<0)n=pts.length;const pos=P.trailG.attributes.position;const cnt=Math.min(n,1200);
     for(let i=0;i<cnt;i++)pos.setXYZ(i,pts[i].x,pts[i].y+0.2,pts[i].z);pos.needsUpdate=true;P.trailG.setDrawRange(0,cnt);
     const p=pts[Math.max(0,cnt-1)];P.ball.position.set(p.x,p.y+0.5,p.z);P.shadow.position.set(p.x,0.7,p.z);
     if(n>=pts.length){if(!f.done){f.done=true;f.end=now}if(now-f.end>(P.queue.length?700:0)){if(P.queue.length)nextFly();}if(!P.queue.length&&P.cam.mode==='follow'&&document.body.classList.contains('tv')&&now-f.end>2500)setCam('plate')}
     busy=!f.done||P.queue.length>0||P.cam.mode==='follow'}
   placeCam();P.r.render(P.sc,P.camera);
+  if(P.reel){reelTick(now);busy=true}
   if(busy||P.cam.mode==='follow')kick();
 }
 function kick(){if(!P.raf&&P.ready)P.raf=requestAnimationFrame(step)}
@@ -917,6 +1003,7 @@ function parkView(){
   if(!S.loaded){ctl.innerHTML='';return}
   if(!P.ready&&!P.failed)loadThree();
   const tv=document.body.classList.contains('tv');
+  if(P.reel){if(P.failed||!P.ready)return;sizePark();setMarks([]);if(!P.reel.started){P.reel.started=true;reelStart()}kick();return}
   if(tv){ // TV: always the newest session of any player, updated live as swings are logged on another device
     const latest=S.sessions.slice().sort((a,b)=>b.start-a.start)[0];
     if(latest&&latest.id!==P.sid){P.sid=latest.id;P.cur=null;P.shown=false;P.fly=null;P.queue=[]}
@@ -951,11 +1038,14 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
   if(b.id==='tvOn'){setTV(true);return}
   if(b.dataset.demo){P.demo=DEMOS[b.dataset.demo];setTV(true);return}
   if(b.id==='tvExit'){setTV(false);return}
+  if(b.id==='reelClose'){reelExit();return}
+  if(b.id==='reelAgain'){if(P.reel&&!P.reel.rec)reelStart();return}
+  if(b.id==='reelRec'){reelRecord();return}
   const sess=S.sessions.find(s=>s.id===P.sid);const hits=sess?sess.swings.filter(w=>num(w.ev)):[];
   if(b.id==='tvPrev'||b.id==='tvNext'||b.id==='tvReplay'){tvStep(hits,b.id==='tvPrev'?-1:b.id==='tvNext'?1:0);return}
   if(b.id==='parkAll'){flyList(hits,0);return}
   if(b.dataset.flyi!==undefined){const i=+b.dataset.flyi;flyList([hits[i]],i)}});
-addEventListener('keydown',e=>{if(!document.body.classList.contains('tv'))return;if(e.key==='Escape')setTV(false);else if(e.key==='ArrowLeft'||e.key==='ArrowRight'||e.key===' '){e.preventDefault();const sess=S.sessions.find(s=>s.id===P.sid);tvStep(sess?sess.swings.filter(w=>num(w.ev)):[],e.key==='ArrowLeft'?-1:e.key==='ArrowRight'?1:0)}});
+addEventListener('keydown',e=>{if(P.reel&&e.key==='Escape'){reelExit();return}if(!document.body.classList.contains('tv'))return;if(e.key==='Escape')setTV(false);else if(e.key==='ArrowLeft'||e.key==='ArrowRight'||e.key===' '){e.preventDefault();const sess=S.sessions.find(s=>s.id===P.sid);tvStep(sess?sess.swings.filter(w=>num(w.ev)):[],e.key==='ArrowLeft'?-1:e.key==='ArrowRight'?1:0)}});
 // TV: step back and forth through this session's hits, or replay the one on screen
 function tvStep(hits,d){if(!hits.length)return;const cur=P.cur==null||P.cur>=hits.length?hits.length-1:P.cur;const i=Math.max(0,Math.min(hits.length-1,cur+d));P.shown=true;flyList([hits[i]],i)}
 // TV banner: player name and this session's simulated hitting line
