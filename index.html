@@ -122,6 +122,12 @@ body.reel.ctl #reelCtl{opacity:.9;pointer-events:auto}
 body.reel #reelCtl button{background:rgba(8,16,36,.75);color:#fff;border-color:transparent;min-height:36px;font-size:14px;padding:0 10px}
 body.reel #reelMsg{color:#fff;font-size:13px;text-shadow:0 1px 3px #000;flex-basis:100%;text-align:right}
 body.reel.rec #reelCtl button{display:none}
+#reelDone{position:fixed;inset:0;z-index:8;background:rgba(5,8,15,.94);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:max(14px,env(safe-area-inset-top)) 16px max(14px,env(safe-area-inset-bottom));text-align:center}
+#reelDone[hidden]{display:none}
+#reelDone video{max-width:100%;max-height:62vh;border-radius:10px;background:#000;-webkit-touch-callout:default}
+#reelDone button{min-height:48px;font-size:18px;padding:0 22px;background:#24324f;color:#fff;border-color:transparent}
+#reelDone .go{background:#23a796;color:#fff;border-color:transparent;font-weight:700}
+#reelDone p{margin:0;max-width:34em;font-size:15px}
 body.tv #tvLogo{display:block;position:fixed;top:max(2vh,env(safe-area-inset-top));left:max(2vw,env(safe-area-inset-left));z-index:6;width:max(64px,11vh);height:auto;border-radius:50%;background:#fff;box-shadow:0 2px 12px rgba(0,0,0,.35)}
 body.tv{overflow:hidden;background:#000}
 body.tv header,body.tv #status,body.tv #parkCtl,body.tv .cams{display:none!important}
@@ -187,6 +193,7 @@ body.tv #tvTop .st small{font-size:.75em;opacity:.8}
       <div id="parkHud"></div><canvas id="reelCv" aria-hidden="true"></canvas>
       <div id="parkMsg" class="hide"></div><button id="parkWarn" class="hide" aria-live="polite"></button>
       <div id="reelCtl"><button id="reelClose">✕ Close</button><button id="reelAgain">↻ Replay</button><button id="reelRec">Export video</button><span id="reelMsg" aria-live="polite"></span></div><img id="tvLogo" src="logo.png" alt="Whatcom Prep Baseball"><button id="tvExit">Exit TV mode</button><div id="tvTop" aria-live="polite"><div class="nm"></div><div class="st"></div></div><div id="tvNav"><button id="tvPrev" aria-label="Previous hit">◀</button><button id="tvReplay" aria-label="Replay this hit">↻</button><button id="tvNext" aria-label="Next hit">▶</button></div>
+      <div id="reelDone" hidden><video id="reelVid" controls playsinline loop muted></video><p id="reelDoneMsg" aria-live="polite"></p><div style="display:flex;gap:10px"><button id="reelSave" class="go">Save video</button><button id="reelBack">Back</button></div></div>
       <div class="cams seg"><button data-cam="plate" aria-pressed="true">Home plate</button><button data-cam="stands" aria-pressed="false">Stands</button><button data-cam="high" aria-pressed="false">High view</button><button data-cam="follow" aria-pressed="false">Follow ball</button></div>
     </div>
     <div id="parkCtl"></div>
@@ -566,14 +573,14 @@ document.addEventListener('pointerdown',e=>{if(P.reel&&!e.target.closest('#reelC
 function reelOpen(sid,wid){
   const sess=S.sessions.find(x=>x.id===sid);if(!sess)return;const idx=(sess.swings||[]).findIndex(w=>w.id===wid);const sw=sess.swings[idx];if(!sw||!num(sw.ev))return;
   readDraft();P.reel={sess,sw,idx,back:S.tab,started:false};document.body.classList.add('reel');reelCtl();S.tab='park';render();setTimeout(()=>{sizePark();kick()},50)}
-function reelExit(){if(!P.reel)return;if(P.reel.rec)try{P.reel.rec.stop()}catch(e){}const back=P.reel.back;P.reel=null;P.fly=null;P.queue=[];document.body.classList.remove('reel','rec','ctl');
+function reelExit(){if(!P.reel)return;reelHide();if(P.reel.rec)try{P.reel.rec.stop()}catch(e){}const back=P.reel.back;P.reel=null;P.fly=null;P.queue=[];document.body.classList.remove('reel','rec','ctl');
   const c=$('reelCv');if(c)c.getContext('2d').clearRect(0,0,c.width,c.height);$('reelMsg').textContent='';setCam('plate');S.tab=back||'hist';render();setTimeout(()=>{sizePark();kick()},50)}
 function reelStart(){const R=P.reel;if(!R)return;R.stage='pre';R.t=performance.now();P.fly=null;P.queue=[];P.trailG.setDrawRange(0,0);
   const tr=traj(R.sw);R.tr=tr;const e=tr.pts[tr.pts.length-1],d=Math.hypot(e.x,e.z)||1;R.u={x:e.x/d,z:e.z/d};
   const p0=tr.pts[0];P.ball.position.set(p0.x,p0.y+0.5,p0.z);P.shadow.position.set(p0.x,0.7,p0.z);P.ball.visible=P.shadow.visible=true;P.fdir={x:R.u.x,z:R.u.z};
-  P.cam.mode='follow';P.camera.position.set(-R.u.x*50,42,-R.u.z*50);P.camera.lookAt(R.u.x*60,8,R.u.z*60);kick()}
-function reelFly(spd){const R=P.reel;P.queue=[];P.fly={tr:R.tr,t0:performance.now(),i:R.idx,done:false,spd};P.fdir=null;P.cam.mode='follow';
-  P.camera.position.set(-R.u.x*50,42,-R.u.z*50);P.ball.visible=P.shadow.visible=true}
+  P.cam.mode='reel';P.aim=null;kick()}
+function reelFly(spd){const R=P.reel;P.queue=[];P.fly={tr:R.tr,t0:performance.now(),i:R.idx,done:false,spd};P.fdir=null;P.cam.mode='reel';P.aim=null;
+  P.ball.visible=P.shadow.visible=true}
 function reelTick(now){const R=P.reel;if(!R||!R.stage)return;const f=P.fly;
   if(R.stage==='pre'&&now-R.t>700){reelFly(1);R.stage='fly'}
   else if(R.stage==='fly'&&f&&f.done&&now-f.end>1300){reelFly(0.4);R.stage='slow';R.t=now}
@@ -603,6 +610,20 @@ function reelDraw(g,W,H,R){const u=W/100,sw=R.sw,pl=S.players.find(p=>p.id===R.s
   cols.forEach(([l,v,un],i)=>{const cx=5*u+90*u*(i+.5)/3;g.textAlign='center';g.fillStyle='#c9d3e8';g.font=F(600,3.6*u);g.fillText(l,cx,cy+6*u);
     g.fillStyle='#fff';g.font=F(700,9*u);const vw=g.measureText(v).width;g.fillText(v,cx-(un?2*u:0),cy+15.5*u);if(un){g.fillStyle='#c9d3e8';g.font=F(600,3.6*u);g.textAlign='left';g.fillText(un,cx-2*u+vw/2+1*u,cy+15.5*u)}});
   g.textAlign='center';g.fillStyle='rgba(255,255,255,.75)';g.font=F(600,2.9*u);g.fillText('WHATCOM PREP BASEBALL · Ball flight and call simulated from launch data',W/2,H-4*u,92*u)}
+// The finished video waits on screen until Save is tapped: iPhones only open the share sheet straight from a tap
+function reelShow(file){reelHide();const url=URL.createObjectURL(file);P.reelOut={file,url};const v=$('reelVid');v.src=url;v.play?.().catch(()=>{});
+  $('reelDoneMsg').textContent='Your video is ready. Tap Save video.';$('reelDone').hidden=false}
+function reelHide(){const o=P.reelOut;P.reelOut=null;$('reelDone').hidden=true;const v=$('reelVid');v.pause();v.removeAttribute('src');v.load();if(o)setTimeout(()=>URL.revokeObjectURL(o.url),4000)}
+async function reelSave(){const o=P.reelOut,m=$('reelDoneMsg');if(!o||o.busy)return;const {file,url}=o,touch=matchMedia('(pointer:coarse)').matches;o.busy=true;
+  try{
+    if(window.claude){try{const dl=await window.claude.use('downloads');if(dl){await dl.save({filename:file.name,data:file});m.textContent='Video saved: '+file.name;return}}catch(e){m.textContent=e&&e.code==='declined'?'Save cancelled. Tap Save video to try again.':'Could not save the video here. Use the iPhone screen recorder instead.';return}}
+    let why='';
+    if(touch&&navigator.share){try{await navigator.share({files:[file]});m.textContent='Done. If you picked Save Video, it is in your Photos.';return}
+      catch(e){if(e&&e.name==='AbortError'){m.textContent='Share closed. Tap Save video to try again.';return}why=' ('+((e&&e.name)||'share error')+')'}}
+    const a=document.createElement('a');a.href=url;a.download=file.name;document.body.appendChild(a);a.click();a.remove();
+    m.textContent=touch?'The share sheet isn\u2019t available in this browser'+why+'. If no download started, press and hold the video and look for Save or Share. Otherwise tap Back, then Replay, and use the iPhone screen recorder.'
+      :'Downloading '+file.name+(/webm$/.test(file.name)?' (WebM: Instagram may need it converted)':'')
+  }finally{o.busy=false}}
 async function reelRecord(){const R=P.reel,msg=$('reelMsg');if(!R||R.rec)return;
   const c=document.createElement('canvas');c.width=720;c.height=1280;
   if(!c.captureStream||typeof MediaRecorder==='undefined'){msg.textContent='This browser can\u2019t save video. Use the iPhone screen recorder while the reel plays.';return}
@@ -613,10 +634,8 @@ async function reelRecord(){const R=P.reel,msg=$('reelMsg');if(!R||R.rec)return;
     const mt=rec.mimeType||type||'video/mp4',ext=/mp4/.test(mt)?'mp4':'webm',pl=S.players.find(p=>p.id===R.sess.playerId)||{};
     const name=`${(pl.name||'hit').replace(/[^A-Za-z0-9]+/g,'-')}-${new Date(R.sess.start).toISOString().slice(0,10)}-swing${R.idx+1}.${ext}`;
     const blob=new Blob(chunks,{type:mt.split(';')[0]});if(!blob.size){msg.textContent='Nothing was recorded. Try the iPhone screen recorder instead.';return}
-    const file=new File([blob],name,{type:blob.type});
-    if(window.claude){try{const dl=await window.claude.use('downloads');if(dl){await dl.save({filename:name,data:blob});msg.textContent='Video saved: '+name;return}}catch(e){if(e&&e.code==='declined'){msg.textContent='Save cancelled. Tap Export video to try again.';return}msg.textContent='Could not save the video here. Use the iPhone screen recorder instead.';return}}
-    try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file]});msg.textContent='Saved. Pick "Save Video" or Instagram in the share sheet.';return}}catch(e){if(e&&e.name==='AbortError'){msg.textContent='Share cancelled. Tap Export video to try again.';return}}
-    const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},4000);msg.textContent='Video saved as '+name+(ext==='webm'?' (WebM: Instagram may need it converted)':'')};
+    if(P.reel!==R)return; // the reel was closed while recording
+    msg.textContent='';reelShow(new File([blob],name,{type:blob.type}))};
   R.rc=c;R.rec=rec;document.body.classList.add('rec');msg.textContent='Recording… keep this screen open';rec.start(250);reelStart()}
 
 const VIEWS={dash:vDash,hit:vHit,park:()=>'',swing:vSwing,hist:vHist,players:vPlayers,devices:vDevices};
@@ -863,6 +882,8 @@ async function initPark(){
   [...sc.children].forEach(o=>{if(o.isMesh&&!o.receiveShadow&&!(o.material&&o.material.side===T.BackSide))o.castShadow=true});
   // ball, trail, shadow, landing marks
   const ball=new T.Mesh(new T.SphereGeometry(0.5,16,12),new T.MeshLambertMaterial({color:0xffffff,emissive:0x444444,transparent:true}));sc.add(ball);ball.visible=false;
+  // dark rim, reel only, so the white ball doesn't vanish against clouds
+  const rim=new T.Mesh(new T.SphereGeometry(0.62,16,12),new T.MeshBasicMaterial({color:0x06101f,side:T.BackSide,transparent:true,toneMapped:false}));rim.renderOrder=1;rim.visible=false;ball.add(rim);
   const shadow=new T.Mesh(new T.CircleGeometry(0.6,16),new T.MeshBasicMaterial({color:0x000000,transparent:true,opacity:.35}));shadow.rotation.x=-Math.PI/2;sc.add(shadow);shadow.visible=false;
   const trailG=new T.BufferGeometry();trailG.setAttribute('position',new T.Float32BufferAttribute(new Float32Array(3*1200),3));trailG.setDrawRange(0,0);
   const trail=new T.Line(trailG,new T.LineBasicMaterial({color:0xff7a45,toneMapped:false,transparent:true}));trail.frustumCulled=false;sc.add(trail);
@@ -870,7 +891,7 @@ async function initPark(){
   // the skyline photo writes no depth and sits just past the fence: draw the ball, its trail, shadow and landing marks after it,
   // so a home run stays visible as it flies over the city instead of vanishing behind the photo
   ball.renderOrder=trail.renderOrder=shadow.renderOrder=1;
-  Object.assign(P,{T,r,sc,camera:cam,ball,shadow,trail,trailG,marks,ready:true});
+  Object.assign(P,{T,r,sc,camera:cam,ball,rim,shadow,trail,trailG,marks,ready:true});
   parkMsg('');
   // orbit controls (drag / pinch / wheel)
   let drag=null,pinch=null;
@@ -889,7 +910,17 @@ function sizePark(){if(!P.ready)return;const st=$('parkStage'),w=st.clientWidth,
   if(document.body.classList.contains('tv')||P.reel)P.camera.setViewOffset(w,h,0,Math.round(h*(P.reel?0.08:w>h?0.16:0.1)),w,h);else P.camera.clearViewOffset();
   P.camera.updateProjectionMatrix()}
 function setCam(m){P.cam.mode=m;Object.assign(P.cam,m==='high'?{az:0,el:1.05,dist:560,tx:0,ty:0,tz:-170}:m==='plate'?{az:0,el:0.02,dist:230,tx:0,ty:10,tz:-200}:m==='stands'?{az:0.55,el:0.16,dist:360,tx:0,ty:30,tz:-170}:{});document.querySelectorAll('[data-cam]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.cam===m));kick()}
-function placeCam(){const c=P.cam,k=P.cam;if(c.mode==='follow'&&P.ball.visible){const b=P.ball.position,d=Math.hypot(b.x,b.z),ux=d>1?b.x/d:0,uz=d>1?b.z/d:-1,back=Math.max(d-55,-50);
+// Reel camera: stays put behind home plate, turns to keep the ball in frame and zooms in as it flies away
+const REEL_CAM={x:0,y:9,z:28,near:50,far:20,span:120,ease:0.09};
+function setFov(f){if(Math.abs(P.camera.fov-f)>0.01){P.camera.fov=f;P.camera.updateProjectionMatrix()}}
+function reelCam(){const C=REEL_CAM,b=P.ball.position,now=performance.now(),dist=Math.hypot(b.x-C.x,b.y-C.y,b.z-C.z);
+  const fov=Math.max(C.far,Math.min(C.near,2*Math.atan(C.span/2/dist)*180/Math.PI));
+  // near the plate aim a little above the ball so the field shows; draw the ball a bit bigger when far so it stays easy to see
+  const ty=b.y+5*Math.max(0,Math.min(1,1-(dist-28)/120));P.ball.scale.setScalar(Math.max(1,dist*0.008));P.rim.visible=true;
+  if(!P.aim)P.aim={x:b.x,y:ty,z:b.z,fov,t:now};
+  const a=P.aim,q=1-Math.exp(-(now-a.t)/1000/C.ease);a.t=now;a.x+=(b.x-a.x)*q;a.y+=(ty-a.y)*q;a.z+=(b.z-a.z)*q;a.fov+=(fov-a.fov)*q;
+  P.camera.position.set(C.x,C.y,C.z);P.camera.lookAt(a.x,a.y,a.z);setFov(a.fov)}
+function placeCam(){const c=P.cam,k=P.cam;if(c.mode==='reel'&&P.reel){reelCam();return}setFov(50);P.ball.scale.setScalar(1);P.rim.visible=false;if(c.mode==='follow'&&P.ball.visible){const b=P.ball.position,d=Math.hypot(b.x,b.z),ux=d>1?b.x/d:0,uz=d>1?b.z/d:-1,back=Math.max(d-55,-50);
     P.fdir=P.fdir?{x:P.fdir.x+(ux-P.fdir.x)*0.12,z:P.fdir.z+(uz-P.fdir.z)*0.12}:{x:ux,z:uz};
     // overhead chase: about 55 ft behind and 32 ft above the ball, looking down on it at about 30 degrees, so a home run is seen dropping over the fence from above
     P.camera.position.lerp(new P.T.Vector3(P.fdir.x*back,Math.max(b.y+32,42),P.fdir.z*back),0.22);P.camera.lookAt(b.x+P.fdir.x*20,b.y*0.8,b.z+P.fdir.z*20);return}
@@ -1041,6 +1072,8 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
   if(b.id==='reelClose'){reelExit();return}
   if(b.id==='reelAgain'){if(P.reel&&!P.reel.rec)reelStart();return}
   if(b.id==='reelRec'){reelRecord();return}
+  if(b.id==='reelSave'){reelSave();return}
+  if(b.id==='reelBack'){reelHide();reelCtl();return}
   const sess=S.sessions.find(s=>s.id===P.sid);const hits=sess?sess.swings.filter(w=>num(w.ev)):[];
   if(b.id==='tvPrev'||b.id==='tvNext'||b.id==='tvReplay'){tvStep(hits,b.id==='tvPrev'?-1:b.id==='tvNext'?1:0);return}
   if(b.id==='parkAll'){flyList(hits,0);return}
