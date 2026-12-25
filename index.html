@@ -111,6 +111,9 @@ body.tv #parkWarn{top:auto;bottom:90px;left:50%;right:auto;transform:translateX(
 #parkCtl{margin-top:16px}
 #tvExit{display:none}
 #tvLogo{display:none}
+.pick{display:flex;width:100%;align-items:center;justify-content:space-between;gap:12px;text-align:start;padding:12px 16px;min-height:64px;font-weight:500}
+.pick b{font-size:18px}.pick .go{font-size:22px;color:var(--mut)}
+.swr{display:flex;gap:8px;align-items:stretch}.swr .pick{flex:1;background:var(--bg);padding:8px 12px}.swr>.pri{flex:none;padding:0 14px}
 #reelCv,#reelCtl{display:none}
 body.reel{overflow:hidden;background:#05080f;scroll-padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
 body.reel header,body.reel #status,body.reel #parkCtl,body.reel .cams,body.reel #parkHud{display:none!important}
@@ -122,7 +125,7 @@ body.reel #reelCtl{display:flex;flex-wrap:wrap;gap:6px;align-items:center;positi
 body.reel.ctl #reelCtl{opacity:.9;pointer-events:auto}
 body.reel #reelCtl button{background:rgba(8,16,36,.75);color:#fff;border-color:transparent;min-height:36px;font-size:14px;padding:0 10px}
 body.reel #reelMsg{color:#fff;font-size:13px;text-shadow:0 1px 3px #000;flex-basis:100%;text-align:right}
-body.reel.rec #reelCtl button{display:none}
+body.reel.rec #reelCtl button:not(#reelClose){display:none}
 #reelDone{position:fixed;inset:0;z-index:8;background:rgba(5,8,15,.94);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:max(14px,env(safe-area-inset-top)) 16px max(14px,env(safe-area-inset-bottom));text-align:center}
 #reelDone[hidden]{display:none}
 #reelDone video{max-width:100%;max-height:62vh;border-radius:10px;background:#000;-webkit-touch-callout:default}
@@ -178,9 +181,9 @@ body.tv #tvTop .st small{font-size:.75em;opacity:.8}
   <nav id="nav" aria-label="Sections">
     <button data-t="dash">Dashboard</button>
     <button data-t="hit">Hitting</button>
+    <button data-t="hist">Past sessions</button>
     <button data-t="park">3D field</button>
     <button data-t="swing">Swing mechanics</button>
-    <button data-t="hist">History</button>
     <button data-t="players">Players</button>
     <button data-t="devices">Devices</button>
   </nav>
@@ -193,7 +196,7 @@ body.tv #tvTop .st small{font-size:.75em;opacity:.8}
     <div id="parkStage"><canvas id="parkCv" aria-label="3D ballpark showing estimated ball flights"></canvas>
       <div id="parkHud"></div><canvas id="reelCv" aria-hidden="true"></canvas>
       <div id="parkMsg" class="hide"></div><button id="parkWarn" class="hide" aria-live="polite"></button>
-      <div id="reelCtl"><button id="reelClose">✕ Close</button><button id="reelAgain">↻ Replay</button><button id="reelRec">Export video</button><span id="reelMsg" aria-live="polite"></span></div><img id="tvLogo" src="logo.png" alt="Whatcom Prep Baseball"><button id="tvExit">Exit TV mode</button><div id="tvTop" aria-live="polite"><div class="nm"></div><div class="st"></div></div><div id="tvNav"><button id="tvPrev" aria-label="Previous hit">◀</button><button id="tvReplay" aria-label="Replay this hit">↻</button><button id="tvNext" aria-label="Next hit">▶</button></div>
+      <div id="reelCtl"><button id="reelClose">✕ Close</button><button id="reelAgain">↻ Replay</button><button id="reelRec">Download video</button><span id="reelMsg" aria-live="polite"></span></div><img id="tvLogo" src="logo.png" alt="Whatcom Prep Baseball"><button id="tvExit">Exit TV mode</button><div id="tvTop" aria-live="polite"><div class="nm"></div><div class="st"></div></div><div id="tvNav"><button id="tvPrev" aria-label="Previous hit">◀</button><button id="tvReplay" aria-label="Replay this hit">↻</button><button id="tvNext" aria-label="Next hit">▶</button></div>
       <div id="reelDone" hidden><video id="reelVid" controls playsinline loop muted></video><p id="reelDoneMsg" aria-live="polite"></p><div style="display:flex;gap:10px"><button id="reelSave" class="go">Save video</button><button id="reelBack">Back</button></div></div>
       <div class="cams seg"><button data-cam="plate" aria-pressed="true">Home plate</button><button data-cam="stands" aria-pressed="false">Stands</button><button data-cam="high" aria-pressed="false">High view</button><button data-cam="follow" aria-pressed="false">Follow ball</button></div>
     </div>
@@ -246,7 +249,7 @@ const smash=s=>num(s.ev)&&num(s.bs)&&s.bs>0?s.ev/s.bs:null;
 const sweet=sw=>{const a=vals(sw,'la');return a.length?a.filter(x=>x>=8&&x<=32).length/a.length:null};
 
 // ---------- state ----------
-const S={players:[],sessions:[],pid:null,tab:'dash',act:null,draft:{},editP:null,arm:null,cmp:[],open:null,newS:{kind:'Tee',dev:{r10:true,blast:true,pr:false}},loaded:false};
+const S={players:[],sessions:[],pid:null,tab:'dash',act:null,draft:{},editP:null,arm:null,cmp:[],open:null,sw:null,more:false,newS:{kind:'Tee',dev:{r10:true,blast:true,pr:false}},loaded:false};
 let db=null;const queue={};
 
 function setStatus(t){const b=$('status');b.textContent=t||'';b.classList.toggle('hide',!t)}
@@ -270,12 +273,13 @@ const activeSession=()=>S.sessions.find(s=>s.id===S.act&&!s.end)||S.sessions.fin
 // Each session is played on one of these; a session without a field is 13U. Feet, seconds, ft/s.
 // run = batter to first, arm = throw speed, snag = side reach and height for infielders on line drives, far/dbl/lateD/line = distances that make a triple or double
 // fielders: angle from straightaway (deg, + = right field), feet from home, speed
+// back: how much harder each foot is for an outfielder running back on a ball over their head (1 = no harder)
 const FIELDS=Object.fromEntries([
   {k:'10U',fence:200,wall:10,zoom:1.5,home:13,hill:7,base:65,mound:46,moundTxt:'46 ft',chart:240,rings:[100,200],
-   run:4.1,arm:55,react:0.5,reach:2,snag:[4,7],rel:0.6,far:180,dbl:163,lateD:100,line:135,
-   fld:{p:[46,14],c:[70,14],m:[95,15],of:[145,17],cf:[160,17]}},
+   run:4.1,arm:54,react:0.7,reach:1,snag:[2.5,6.5],rel:0.65,back:1.45,far:180,dbl:163,lateD:100,line:135,
+   fld:{p:[46,12],c:[70,13],m:[95,13],of:[145,15],cf:[160,15]}},
   {k:'13U',fence:300,wall:10,zoom:1,home:16,hill:10,base:90,mound:60.5,moundTxt:'60 ft 6 in',chart:320,rings:[100,200,300],
-   run:4.9,arm:65,react:0.4,reach:3,snag:[5,8],rel:0.5,far:270,dbl:245,lateD:150,line:200,
+   run:4.9,arm:65,react:0.4,reach:3,snag:[5,8],rel:0.5,back:1,far:270,dbl:245,lateD:150,line:200,
    fld:{p:[60.5,16],c:[98,17],m:[132,18],of:[215,21],cf:[240,21]}}
 ].map(f=>{const q=f.fld;f.fielders=[['pitcher',1,0,q.p],['first baseman',3,33,q.c],['second baseman',4,13,q.m],['shortstop',6,-13,q.m],['third baseman',5,-33,q.c],
     ['left fielder',7,-27,q.of,1],['center fielder',8,0,q.cf,1],['right fielder',9,27,q.of,1]]
@@ -326,7 +330,7 @@ function vDash(){
    <div class="field"><div class="row sp" style="padding:4px 6px 8px"><h3>${last?'Last session · '+esc(fmtD(last.start)):'Spray chart'}</h3><button class="small" data-go="park" style="background:var(--navy);border-color:var(--navy);color:#fff">View in 3D</button></div>${spray(lsw,0,fieldOf(last))}</div>
    <div class="list">
     <div class="card"><div class="row sp"><div><h2>${esc(p.name)}</h2><p class="mut small" style="margin:4px 0 0">${[p.age&&('Age '+p.age),p.team,p.pos,p.bats&&('Bats '+p.bats)].filter(Boolean).map(esc).join(' · ')||'Add details in Players'}</p></div>
-      <button class="pri" data-go="hit">${act?'Resume session':'Start hitting'}</button></div></div>
+      <div class="row"><button data-go="hist">Past sessions</button><button class="pri" data-go="hit">${act?'Resume session':'Start hitting'}</button></div></div></div>
     <div class="card"><h3 style="margin-bottom:10px">Personal bests</h3><div class="stats">
       ${stat('Exit velo',best('ev'),'mph',tag('r10'))}
       ${stat('Bat speed',best('bs'),'mph',tag('blast'))}
@@ -394,30 +398,49 @@ function vSwing(){
    </div>`;
 }
 
+// Past sessions: pick a kid, pick a session, pick a swing. S.open = session on screen, S.sw = swing on screen
+const kidSeg=()=>S.players.length<2?'':`<div class="card" style="margin-bottom:16px"><h3 style="margin-bottom:10px">Player</h3><div class="seg">${S.players.map(p=>{const n=S.sessions.filter(s=>s.playerId===p.id&&s.swings.length).length;return `<button data-kid="${esc(p.id)}" aria-pressed="${p.id===S.pid}">${p.num?'#'+esc(p.num)+' ':''}${esc(p.name)} <span style="opacity:.7;font-weight:500">(${n})</span></button>`}).join('')}</div></div>`;
+const swings=n=>n+(n===1?' swing':' swings');
 function vHist(){
   const p=player();if(!p)return noPlayer();
   const ss=pSessions().filter(s=>s.end||(s.swings||[]).length);
-  if(!ss.length)return `<div class="card empty"><h2>No sessions yet</h2><p class="mut">Finished sessions show up here with averages, bests and trends.</p><button class="pri" data-go="hit">Start a session</button></div>`;
+  const op=S.open&&ss.find(s=>s.id===S.open);
+  if(op){const i=op.swings.findIndex(w=>w.id===S.sw);return i<0?sessPage(p,op):swingPage(p,op,i)}
+  if(!ss.length)return kidSeg()+`<div class="card empty"><h2>No sessions yet for ${esc(p.name)}</h2><p class="mut">Finished sessions show up here with every swing, plus averages, bests and trends.</p><button class="pri" data-go="hit">Start a session</button></div>`;
   const tr=ss.slice(0,12).reverse();
   const sw=allSwings();const la=vals(sw,'la');
   const lab=[[-99,0,'Ground (<0°)'],[0,8,'Low (0–8°)'],[8,32,'Sweet (8–32°)'],[32,50,'High (32–50°)'],[50,99,'Pop-up (>50°)']];
   const cmp=S.cmp.map(id=>ss.find(s=>s.id===id)).filter(Boolean);
-  const op=S.open&&ss.find(s=>s.id===S.open);
-  return `<div class="grid" style="margin-bottom:16px">
+  return kidSeg()+`<div class="card" style="margin-bottom:16px"><h2>${esc(p.name)}'s sessions</h2><p class="note" style="margin:4px 0 12px">Tap a session to see every swing and download reels.</p>
+   <div class="list">${ss.map(s=>{const w=s.swings,a=avg(vals(w,'ev')),m=max(vals(w,'ev'));return `<button class="pick" style="background:var(--bg)" data-open="${esc(s.id)}"><span><b>${esc(fmtD(s.start))}</b> <span class="small mut">${esc(fmtT(s.start))}</span>${s.end?'':' <span class="tag t-calc">open</span>'}<br><span class="small mut">${esc(s.kind)} · ${swings(w.length)}${num(m)?` · top ${r1(m)} mph · avg ${r1(a)} mph`:''}</span></span><span class="go" aria-hidden="true">›</span></button>`}).join('')}</div></div>
+   ${cmp.length===2?cmpView(cmp):''}
+   <div class="grid" style="margin-bottom:16px">
     <div class="card"><h3>Exit velo by session ${tag('r10')}</h3><p class="note" style="margin:2px 0 10px">Bar = average, light bar behind = best.</p>${bars(tr.map(s=>({l:fmtD(s.start).replace(/, \d{4}$/,''),v:avg(vals(s.swings,'ev')),a:max(vals(s.swings,'ev'))})),'',' mph')}</div>
     <div class="card"><h3>Launch angle mix ${tag('r10')}</h3><p class="note" style="margin:2px 0 10px">All sessions, ${la.length} balls.</p>${bars(lab.map(b=>({l:b[2],v:la.filter(x=>x>=b[0]&&x<b[1]).length})),'g','')}</div>
    </div>
-   ${cmp.length===2?cmpView(cmp):''}
-   <div class="card"><div class="row sp" style="margin-bottom:6px"><h3>Sessions</h3><span class="note">Tick two to compare. Tap a date for swing detail.</span></div>
+   <details class="card" id="histMore" ${S.more?'open':''}><summary style="min-height:32px;cursor:pointer;font-weight:600">Compare or delete sessions</summary><p class="note" style="margin:6px 0">Tick two to compare them.</p>
    <div class="scroll"><table class="stack"><thead><tr><th>Compare</th><th>Date</th><th>Type</th><th class="r">Swings</th><th class="r">Avg EV</th><th class="r">Max EV</th><th class="r">Avg bat spd</th><th class="r">Sweet spot</th><th class="r">AVG (sim)</th><th></th></tr></thead><tbody>
-   ${ss.map(s=>{const w=s.swings||[],sp=sweet(w);return `<tr class="${S.cmp.includes(s.id)?'sel':''}"><td><input type="checkbox" data-cmp="${esc(s.id)}" aria-label="Compare ${esc(fmtD(s.start))}" ${S.cmp.includes(s.id)?'checked':''} style="width:24px;min-height:24px"></td><td><button class="ghost" style="padding:0 6px" data-open="${esc(s.id)}">${esc(fmtD(s.start))}</button>${s.end?'':' <span class="tag t-calc">open</span>'}</td><td>${esc(s.kind)} · ${esc(fieldOf(s).k)}</td><td class="r">${w.length}</td><td class="r">${fmtV('ev',avg(vals(w,'ev')))}</td><td class="r">${fmtV('ev',max(vals(w,'ev')))}</td><td class="r">${fmtV('bs',avg(vals(w,'bs')))}</td><td class="r">${num(sp)?Math.round(sp*100)+'%':'–'}</td><td class="r">${(st=>st.ab?esc(st.avg)+' <span class="small mut">('+st.h+'-'+st.ab+')</span>':'–')(sessStats(w,fieldOf(s)))}</td><td><button class="ghost danger small" data-dels="${esc(s.id)}">${S.arm==='s'+s.id?'Tap to delete':'Delete'}</button></td></tr>`}).join('')}
-   </tbody></table></div></div>
-   ${op?`<div class="card" style="margin-top:16px"><div class="row sp" style="margin-bottom:8px"><h3>${esc(fmtD(op.start))} · ${esc(op.kind)} · ${esc(fieldOf(op).k)}</h3><button class="ghost" data-open="">Close</button></div>
-     <div class="stat" style="margin-bottom:10px"><div class="l">Simulated results ${calcTag}</div><div style="font-weight:600;font-size:18px">${esc(statsLine(sessStats(op.swings||[],fieldOf(op))))}</div></div>
-     <p class="note" style="margin:0 0 8px">${esc(simNote(fieldOf(op)))}</p>
-     <p class="note" style="margin:0 0 8px">Sources: ${Object.keys(DEV).filter(d=>op.dev[d]).map(d=>tag(d)+' '+esc(DEV[d].n)).join(', ')}. Entered by hand.</p>
-     <div class="list">${(op.swings||[]).map((s,i)=>swRow(s,i+1,null,op.id)).join('')||'<p class="mut">No swings.</p>'}</div></div>`:''}`;
+   ${ss.map(s=>{const w=s.swings||[],sp=sweet(w);return `<tr class="${S.cmp.includes(s.id)?'sel':''}"><td><input type="checkbox" data-cmp="${esc(s.id)}" aria-label="Compare ${esc(fmtD(s.start))}" ${S.cmp.includes(s.id)?'checked':''} style="width:24px;min-height:24px"></td><td>${esc(fmtD(s.start))} <span class="small mut">${esc(fmtT(s.start))}</span></td><td>${esc(s.kind)} · ${esc(fieldOf(s).k)}</td><td class="r">${w.length}</td><td class="r">${fmtV('ev',avg(vals(w,'ev')))}</td><td class="r">${fmtV('ev',max(vals(w,'ev')))}</td><td class="r">${fmtV('bs',avg(vals(w,'bs')))}</td><td class="r">${num(sp)?Math.round(sp*100)+'%':'–'}</td><td class="r">${(st=>st.ab?esc(st.avg)+' <span class="small mut">('+st.h+'-'+st.ab+')</span>':'–')(sessStats(w,fieldOf(s)))}</td><td><button class="ghost danger small" data-dels="${esc(s.id)}">${S.arm==='s'+s.id?'Tap to delete':'Delete'}</button></td></tr>`}).join('')}
+   </tbody></table></div></details>`;
 }
+function sessPage(p,se){const w=se.swings,fd=fieldOf(se);
+  return `<button data-open="" style="margin-bottom:12px">‹ All sessions</button>
+   <div class="card" style="margin-bottom:16px"><h2>${esc(p.name)}</h2><p class="mut" style="margin:4px 0 12px">${esc(fmtD(se.start))}, ${esc(fmtT(se.start))} · ${esc(se.kind)} · ${esc(fd.k)} field · ${swings(w.length)}</p>
+    <h3>Swings</h3><p class="note" style="margin:2px 0 10px">Tap a swing for all its numbers. Reel makes a video you can save, in about 20 to 30 seconds.</p>
+    <div class="list">${w.map((s,i)=>{const oc=num(s.ev)?outcome(s,fd):null,t=traj(s,fd);
+      return `<div class="swr"><button class="pick" data-swing="${esc(s.id)}"><span><span class="mut">#${i+1}</span> <b>${num(s.ev)?r1(s.ev)+' mph':num(s.pr)?r1(s.pr)+' mph radar':num(s.bs)?r1(s.bs)+' mph bat':'Swing'}</b>${oc?` · <b>${esc(RES[oc.res])}</b>`:''}<br><span class="small mut">${[num(s.la)&&fmtV('la',s.la)+' launch',t&&Math.round(t.dist)+' ft'].filter(Boolean).map(esc).join(' · ')||(num(s.ev)?'':'No exit velo, so no reel')}</span></span><span class="go" aria-hidden="true">›</span></button>${t?`<button class="pri" data-reel="${esc(se.id+'|'+s.id)}" data-save="1" aria-label="Download reel of swing ${i+1}">⬇ Reel</button>`:''}</div>`}).join('')||'<p class="mut">No swings.</p>'}</div></div>
+   <div class="hero"><div class="field">${spray(w,0,fd)}</div>
+    <div class="card"><h3 style="margin-bottom:6px">Simulated results ${calcTag}</h3><div style="font-weight:600;font-size:18px">${esc(statsLine(sessStats(w,fd)))}</div>
+     <p class="note" style="margin:8px 0 0">${esc(simNote(fd))}</p><p class="note" style="margin:8px 0 0">Sources: ${Object.keys(DEV).filter(d=>se.dev[d]).map(d=>tag(d)+' '+esc(DEV[d].n)).join(', ')}.</p></div></div>`}
+function swingPage(p,se,i){const w=se.swings,s=w[i],fd=fieldOf(se),t=traj(s,fd),oc=t?outcome(s,fd):null,sm=smash(s),key=esc(se.id+'|'+s.id);
+  const stat=(l,v,u,g)=>`<div class="stat"><div class="l">${esc(l)} ${g}</div><div class="big">${esc(v)}<small>${esc(u)}</small></div></div>`;
+  const nav=(d,l)=>{const x=w[i+d];return `<button ${x?`data-swing="${esc(x.id)}"`:'disabled'}>${l}</button>`};
+  return `<div class="row sp" style="margin-bottom:12px"><button data-swing="">‹ All swings</button><div class="row">${nav(-1,'‹ Previous')}${nav(1,'Next ›')}</div></div>
+   <div class="hero"><div class="card"><h2>${esc(p.name)} · swing ${i+1} of ${w.length}</h2><p class="mut" style="margin:4px 0 12px">${esc(fmtD(se.start))} · ${esc(se.kind)} · ${esc(fd.k)} field</p>
+    ${oc?`<p style="margin:0 0 12px;font-size:18px"><b>${esc(RES[oc.res])}</b> · ${esc(oc.text)} <span class="tag t-calc">sim</span></p>`:''}
+    ${t?`<div class="list" style="margin-bottom:14px"><button class="pri log" data-reel="${key}" data-save="1">⬇ Download reel</button><button data-reel="${key}">▶ Watch reel</button></div>`:'<p class="note">This swing has no Garmin exit velo, so there is no ball flight to make a reel from.</p>'}
+    <div class="stats">${M.filter(m=>num(s[m.k])).map(m=>stat(m.l,fmtV(m.k,s[m.k]),m.u==='°'?'':m.u,tag(m.d))).join('')}${t&&t.est?stat('Distance',String(Math.round(t.dist)),'ft',estTag):''}${num(sm)?stat('Smash factor',String(r1(sm*100)/100),'',calcTag):''}</div></div>
+   ${t&&num(s.dir)?`<div class="field">${spray([s],0,fd)}</div>`:''}</div>`}
 
 function cmpView([a,b]){
   const rows=[['Avg exit velo','ev',avg,'r10'],['Max exit velo','ev',max,'r10'],['Avg launch angle','la',avg,'r10'],['Avg bat speed','bs',avg,'blast'],['Max bat speed','bs',max,'blast'],['Avg attack angle','aa',avg,'blast']];
@@ -592,12 +615,13 @@ function r10Card(){return `<div class="card dev" style="grid-column:1/-1"><div c
 const reelLogo=new Image();reelLogo.src='logo.png';
 function reelCtl(){document.body.classList.add('ctl');clearTimeout(P.ctlT);P.ctlT=setTimeout(()=>{if(!document.body.classList.contains('rec'))document.body.classList.remove('ctl')},3500)}
 document.addEventListener('pointerdown',e=>{if(P.reel&&!e.target.closest('#reelCtl'))reelCtl()});
-function reelOpen(sid,wid){
+// save = record it straight away, for the Download reel buttons
+function reelOpen(sid,wid,save){
   const sess=S.sessions.find(x=>x.id===sid);if(!sess)return;const idx=(sess.swings||[]).findIndex(w=>w.id===wid);const sw=sess.swings[idx];if(!sw||!num(sw.ev))return;
-  readDraft();P.reel={sess,sw,idx,back:S.tab,started:false};document.body.classList.add('reel');reelCtl();S.tab='park';render();setTimeout(()=>{sizePark();kick()},50)}
-function reelExit(){if(!P.reel)return;reelHide();if(P.reel.rec)try{P.reel.rec.stop()}catch(e){}const back=P.reel.back;P.reel=null;P.fly=null;P.queue=[];document.body.classList.remove('reel','rec','ctl');
-  const c=$('reelCv');if(c)c.getContext('2d').clearRect(0,0,c.width,c.height);$('reelMsg').textContent='';setCam('plate');S.tab=back||'hist';render();setTimeout(()=>{sizePark();kick()},50)}
-function reelStart(){const R=P.reel;if(!R)return;R.stage='pre';R.stats=null;R.t=performance.now();P.fly=null;P.queue=[];P.trailG.setDrawRange(0,0);
+  readDraft();P.reel={sess,sw,idx,back:S.tab,y:scrollY,save,started:false};document.body.classList.add('reel');reelCtl();S.tab='park';render();setTimeout(()=>{sizePark();kick()},50)}
+function reelExit(){if(!P.reel)return;reelHide();if(P.reel.rec)try{P.reel.rec.stop()}catch(e){}const {back,y}=P.reel;P.reel=null;P.fly=null;P.queue=[];document.body.classList.remove('reel','rec','ctl');
+  const c=$('reelCv');if(c)c.getContext('2d').clearRect(0,0,c.width,c.height);$('reelMsg').textContent='';setCam('plate');S.tab=back||'hist';render();scrollTo(0,y);setTimeout(()=>{sizePark();kick()},50)}
+function reelStart(){const R=P.reel;if(!R)return;R.stage='pre';R.stats=null;R.t=R.t0=performance.now();P.fly=null;P.queue=[];P.trailG.setDrawRange(0,0);
   const tr=traj(R.sw,fieldOf(R.sess));R.tr=tr;const e=tr.pts[tr.pts.length-1],d=Math.hypot(e.x,e.z)||1;R.u={x:e.x/d,z:e.z/d};
   const p0=tr.pts[0];P.ball.position.set(p0.x,p0.y+0.5,p0.z);P.shadow.position.set(p0.x,0.7,p0.z);P.ball.visible=P.shadow.visible=true;P.fdir={x:R.u.x,z:R.u.z};
   P.cam.mode='reel';P.aim=null;kick()}
@@ -608,6 +632,7 @@ function reelTick(now){const R=P.reel;if(!R||!R.stage)return;const f=P.fly;
   else if(R.stage==='fly'&&f&&f.done&&now-f.end>1300){reelFly(0.4);R.stage='slow';R.t=now}
   else if(R.stage==='slow'&&f&&f.done&&now-f.end>1800){R.stage='card';R.t=now}
   else if(R.stage==='card'&&now-R.t>5000){R.stage='end';if(R.rec)setTimeout(()=>{try{R.rec.stop()}catch(e){}},300)}
+  if(R.rec&&R.stage!=='end'){const f1=R.tr.pts[R.tr.pts.length-1].t*1000,tot=700+f1*3.5+8100;$('reelMsg').textContent='Making video '+Math.min(99,Math.round((now-R.t0)/tot*100))+'%. Keep this screen open.'}
   const cv=$('reelCv');if(!cv)return;const W=cv.clientWidth,H=cv.clientHeight,dpr=Math.min(devicePixelRatio||1,2);
   if(cv.width!==Math.round(W*dpr)||cv.height!==Math.round(H*dpr)){cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr)}
   const g=cv.getContext('2d');g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,cv.width,cv.height);const sp=getComputedStyle(document.body),px=v=>(parseFloat(v)||0)*dpr;reelDraw(g,cv.width,cv.height,R,px(sp.scrollPaddingTop),px(sp.scrollPaddingBottom));
@@ -672,7 +697,7 @@ async function reelSave(){const o=P.reelOut,m=$('reelDoneMsg');if(!o||o.busy)ret
     if(touch&&navigator.share){try{await navigator.share({files:[file]});m.textContent='Done. If you picked Save Video, it is in your Photos.';return}
       catch(e){if(e&&e.name==='AbortError'){m.textContent='Share closed. Tap Save video to try again.';return}why=' ('+((e&&e.name)||'share error')+')'}}
     const a=document.createElement('a');a.href=url;a.download=file.name;document.body.appendChild(a);a.click();a.remove();
-    m.textContent=touch?'The share sheet isn\u2019t available in this browser'+why+'. If no download started, press and hold the video and look for Save or Share. Otherwise tap Back, then Replay, and use the iPhone screen recorder.'
+    m.textContent=touch?'The share sheet isn\u2019t available in this browser'+why+'. If no download started, press and hold the video and look for Save or Share. Otherwise tap Back, then Watch reel or Replay, and use the iPhone screen recorder.'
       :'Downloading '+file.name+(/webm$/.test(file.name)?' (WebM: Instagram may need it converted)':'')
   }finally{o.busy=false}}
 async function reelRecord(){const R=P.reel,msg=$('reelMsg');if(!R||R.rec)return;
@@ -681,13 +706,13 @@ async function reelRecord(){const R=P.reel,msg=$('reelMsg');if(!R||R.rec)return;
   const types=['video/mp4;codecs=avc1','video/mp4','video/webm;codecs=vp9','video/webm'],type=types.find(t=>MediaRecorder.isTypeSupported&&MediaRecorder.isTypeSupported(t))||'';
   let rec;try{rec=new MediaRecorder(c.captureStream(30),type?{mimeType:type,videoBitsPerSecond:6e6}:undefined)}catch(e){msg.textContent='Video saving isn\u2019t supported here. Use the iPhone screen recorder instead.';return}
   const chunks=[];rec.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};
-  rec.onstop=async()=>{document.body.classList.remove('rec');reelCtl();if(P.reel){P.reel.rec=null;P.reel.rc=null}
+  rec.onstop=async()=>{R.rec=null;R.rc=null;if(P.reel!==R)return; // closed while recording
+    document.body.classList.remove('rec');reelCtl();
     const mt=rec.mimeType||type||'video/mp4',ext=/mp4/.test(mt)?'mp4':'webm',pl=S.players.find(p=>p.id===R.sess.playerId)||{};
     const name=`${(pl.name||'hit').replace(/[^A-Za-z0-9]+/g,'-')}-${new Date(R.sess.start).toISOString().slice(0,10)}-swing${R.idx+1}.${ext}`;
     const blob=new Blob(chunks,{type:mt.split(';')[0]});if(!blob.size){msg.textContent='Nothing was recorded. Try the iPhone screen recorder instead.';return}
-    if(P.reel!==R)return; // the reel was closed while recording
     msg.textContent='';reelShow(new File([blob],name,{type:blob.type}))};
-  R.rc=c;R.rec=rec;document.body.classList.add('rec');msg.textContent='Recording… keep this screen open';rec.start(250);reelStart()}
+  R.rc=c;R.rec=rec;document.body.classList.add('rec');msg.textContent='Making video…';rec.start(250);reelStart()}
 
 const VIEWS={dash:vDash,hit:vHit,park:()=>'',swing:vSwing,hist:vHist,players:vPlayers,devices:vDevices};
 
@@ -727,8 +752,8 @@ const strip=s=>{const {id,...r}=s;return r};
 document.addEventListener('click',e=>{
   const b=e.target.closest('button,input[type=checkbox]');if(!b)return;
   const d=b.dataset;
-  if(d.t){readDraft();S.tab=d.t;S.arm=null;render();return}
-  if(d.go){readDraft();S.tab=d.go;if(d.fly){P.want='last';P.sid=null}render();return}
+  if(d.t){readDraft();if(d.t==='hist'){S.open=S.sw=null}S.tab=d.t;S.arm=null;render();return}
+  if(d.go){readDraft();if(d.go==='hist'){S.open=S.sw=null}S.tab=d.go;if(d.fly){P.want='last';P.sid=null}render();return}
   if(d.kind){S.newS.kind=d.kind;render();return}
   if(d.field){
     if(!d.fsess){S.newS.field=d.field;render();return}
@@ -741,7 +766,7 @@ document.addEventListener('click',e=>{
     const s={id:uid(),playerId:S.pid,start:Date.now(),end:null,kind:S.newS.kind,field:newField(),dev:{...S.newS.dev},src,swings:[]};
     S.sessions.push(s);S.act=s.id;P.sid=null;setStatus('');render();save('sessions/'+s.id,strip(s));return}
   if(b.id==='logS'){logSwing();return}
-  if(d.reel){const [sid,wid]=d.reel.split('|');reelOpen(sid,wid);return}
+  if(d.reel){const [sid,wid]=d.reel.split('|');reelOpen(sid,wid,!!d.save);return}
   if(b.id==='rPrev'){S.roster={text:$('rText').value,team:$('rTeam').value.trim(),list:parseRoster($('rText').value)};render();return}
   if(b.id==='rClear'){S.roster=null;render();return}
   if(b.id==='rAdd'){const R=S.roster;if(!R||!R.list)return;const have=new Set(S.players.map(p=>String(p.name).toLowerCase()));const add=R.list.filter(p=>!have.has(p.name.toLowerCase()));
@@ -756,12 +781,14 @@ document.addEventListener('click',e=>{
   if(b.id==='undo'){const a=activeSession();if(a&&a.swings.length){a.swings=a.swings.slice(0,-1);render();save('sessions/'+a.id,strip(a))}return}
   if(b.id==='endS'){const a=activeSession();if(!a)return;readDraft();
     if(!(a.swings||[]).length){S.sessions=S.sessions.filter(x=>x!==a);save('sessions/'+a.id,null)}else{a.end=Date.now();save('sessions/'+a.id,strip(a))}
-    S.act=null;S.draft={};S.tab=(a.swings||[]).length?'hist':'dash';S.open=(a.swings||[]).length?a.id:null;render();return}
+    S.act=null;S.draft={};S.tab=(a.swings||[]).length?'hist':'dash';S.open=(a.swings||[]).length?a.id:null;S.sw=null;render();scrollTo(0,0);return}
   if(d.delsw){if(S.arm!=='sw'+d.delsw){S.arm='sw'+d.delsw;readDraft();render();return}const a=activeSession();if(a){a.swings=a.swings.filter(s=>s.id!==d.delsw);S.arm=null;readDraft();render();save('sessions/'+a.id,strip(a))}return}
   if(d.dels){if(S.arm!=='s'+d.dels){S.arm='s'+d.dels;render();return}S.sessions=S.sessions.filter(s=>s.id!==d.dels);S.cmp=S.cmp.filter(x=>x!==d.dels);if(S.open===d.dels)S.open=null;S.arm=null;render();save('sessions/'+d.dels,null);return}
   if(d.cmp!==undefined){const id=d.cmp;S.cmp=S.cmp.includes(id)?S.cmp.filter(x=>x!==id):[...S.cmp,id].slice(-2);render();return}
   if(b.id==='clrCmp'){S.cmp=[];render();return}
-  if(d.open!==undefined){S.open=d.open||null;render();return}
+  if(d.open!==undefined){if(d.open)S.yList=scrollY;S.open=d.open||null;S.sw=null;S.arm=null;render();scrollTo(0,S.open?0:S.yList||0);return}
+  if(d.swing!==undefined){if(d.swing&&!S.sw)S.ySess=scrollY;S.sw=d.swing||null;render();scrollTo(0,S.sw?0:S.ySess||0);return}
+  if(d.kid){S.pid=d.kid;S.newS.field=null;S.cmp=[];S.open=S.sw=null;S.arm=null;render();return}
   if(d.pick){S.pid=d.pick;S.newS.field=null;S.arm=null;render();return}
   if(d.editp){S.editP=d.editp;render();return}
   if(b.id==='pCancel'){S.editP=null;render();return}
@@ -781,7 +808,8 @@ document.addEventListener('submit',e=>{
 });
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id&&e.target.id.startsWith('in-')){e.preventDefault();logSwing()}});
 document.addEventListener('input',e=>{if(e.target.id&&e.target.id.startsWith('in-'))S.draft[e.target.id.slice(3)]=e.target.value});
-$('pSel').addEventListener('change',e=>{readDraft();S.pid=e.target.value||null;S.newS.field=null;S.cmp=[];S.open=null;render()});
+$('pSel').addEventListener('change',e=>{readDraft();S.pid=e.target.value||null;S.newS.field=null;S.cmp=[];S.open=S.sw=null;render()});
+document.addEventListener('toggle',e=>{if(e.target.id==='histMore')S.more=e.target.open},true);
 
 // ---------- 3D ballpark (Bellingham theme) ----------
 const P={F:FIELDS['13U'],ready:false,loading:false,failed:false,sid:null,want:null,fly:null,queue:[],marks:[],cam:{mode:'plate',az:0,el:0.02,dist:230,tx:0,ty:10,tz:-200},raf:0};
@@ -1050,7 +1078,7 @@ function outcome(sw,fd){
   const land=(tr.wall&&pts.find(q=>q.t>=tr.wall.t))||pts.find((q,i)=>i>0&&q.y===0)||pts[pts.length-1],hang=land.t,verb=la<25?'Line out':la<=50?'Fly out':'Pop out';
   let catchF=null,margin=-1e9;
   for(const f of FLD){
-    const reach=f.v*Math.max(0,hang-fd.react)+fd.reach,m=reach-Math.hypot(land.x-f.x,land.z-f.z);
+    const reach=f.v*Math.max(0,hang-fd.react)+fd.reach,dx=land.x-f.x,dz=land.z-f.z,deep=(dx*f.x+dz*f.z)/f.r,run=Math.hypot(dx,dz),m=reach-(f.of&&deep>0?Math.hypot(deep*fd.back,Math.sqrt(Math.max(0,run*run-deep*deep))):run);
     if(m>=0&&m>margin){margin=m;catchF=f}
     if(!f.of&&la<25){const dA=(f.a-dir)*Math.PI/180,along=f.r*Math.cos(dA),lat=Math.abs(f.r*Math.sin(dA)),q=pts.find(q=>hor(q)>=along);
       if(q&&q.y<fd.snag[1]&&lat<=fd.snag[0]+f.v*Math.max(0,q.t-(fd.react-0.1))&&!catchF){catchF=f;margin=0}}}
@@ -1121,7 +1149,7 @@ function parkView(){
   if(!S.loaded){ctl.innerHTML='';return}
   if(!P.ready&&!P.failed)loadThree();
   const tv=document.body.classList.contains('tv');
-  if(P.reel){if(P.failed||!P.ready)return;sizePark();P.setField(fieldOf(P.reel.sess));setMarks([]);if(!P.reel.started){P.reel.started=true;reelStart()}kick();return}
+  if(P.reel){if(P.failed||!P.ready)return;sizePark();P.setField(fieldOf(P.reel.sess));setMarks([]);if(!P.reel.started){P.reel.started=true;if(P.reel.save)reelRecord();if(!P.reel.rec)reelStart()}kick();return}
   if(tv){ // TV: always the newest session of any player, updated live as swings are logged on another device
     const latest=S.sessions.slice().sort((a,b)=>b.start-a.start)[0];
     if(latest&&latest.id!==P.sid){P.sid=latest.id;P.cur=null;P.shown=false;P.fly=null;P.queue=[]}
@@ -1161,7 +1189,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
   if(b.id==='reelAgain'){if(P.reel&&!P.reel.rec)reelStart();return}
   if(b.id==='reelRec'){reelRecord();return}
   if(b.id==='reelSave'){reelSave();return}
-  if(b.id==='reelBack'){reelHide();reelCtl();return}
+  if(b.id==='reelBack'){if(P.reel&&P.reel.save)reelExit();else{reelHide();reelCtl()}return}
   const sess=S.sessions.find(s=>s.id===P.sid);const hits=sess?sess.swings.filter(w=>num(w.ev)):[];
   if(b.id==='tvPrev'||b.id==='tvNext'||b.id==='tvReplay'){tvStep(hits,b.id==='tvPrev'?-1:b.id==='tvNext'?1:0);return}
   if(b.id==='parkAll'){flyList(hits,0);return}
